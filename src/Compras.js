@@ -155,9 +155,10 @@ function costoPromedio_(hay, costo, entran, nuevo) {
  * cambio despues queda como esta, salvo el costo: a ese se le saca el aporte de la compra.
  */
 function fichasSinLaCompra_(ref, conservar) {
-  const cerradas = cerradas_(leer_(HOJAS.LIBRO)), stock = stockPorProducto_();
+  const libro = leer_(HOJAS.LIBRO), cerradas = cerradas_(libro), stock = stockPorProducto_();
   const renglones = leer_(HOJAS.COMPRAS).filter(function(r) { return r.cantidad > 0; });
   const movidos = leer_(HOJAS.STOCK_MOV), fichas = {};
+  const reemplazadas = comprasReemplazadas_(libro, renglones);
   filas_(HOJAS.PRODUCTOS).forEach(function(f) {
     const p = f.fila, historia = renglones.filter(function(r) { return r.producto_id === p.id; });
     const propios = historia.filter(function(r) { return r.op_id === ref; });
@@ -167,12 +168,35 @@ function fichasSinLaCompra_(ref, conservar) {
     const volver = {};
     ['precio', 'pedido', 'proveedor'].forEach(function(c) { if (p[c] === despues[c]) volver[c] = antes[c]; });
     Object.assign(volver, costoSinLaCompra_(p, stock[p.id] || 0, historia, vigentes, ref));
-    // La compra lo dio de alta y no le paso nada mas: se va con ella, y se puede volver a cargar.
-    const soloEsto = movidos.every(function(m) { return m.producto_id !== p.id || m.op_id === ref; });
-    if (p.id.indexOf(ref + '-') === 0 && soloEsto && conservar.indexOf(p.id) === -1) volver.activo = false;
+    if (seVaConLaCompra_(p.id, ref, movidos, reemplazadas) && conservar.indexOf(p.id) === -1) volver.activo = false;
     fichas[p.id] = volver;
   });
   return fichas;
+}
+
+/**
+ * Lo que dejan las correcciones de compras: { op_id de la reemplazada: true,
+ * op_id de su anulacion: true }. Pura.
+ */
+function comprasReemplazadas_(libro, renglones) {
+  const compras = {}, ops = {};
+  renglones.forEach(function(r) { compras[r.op_id] = true; });
+  libro.forEach(function(l) {
+    if (l.tipo === 'anulacion' && compras[l.ref] && /-x$/.test(l.op_id)) ops[l.ref] = ops[l.op_id] = true;
+  });
+  return ops;
+}
+
+/**
+ * La compra `ref`, o una que ella corrigio, dio de alta el producto y no le paso nada mas:
+ * al anularla se va con ella, y se puede volver a cargar. Pura.
+ */
+function seVaConLaCompra_(producto_id, ref, movimientos, reemplazadas) {
+  const loDioDeAlta = [ref].concat(Object.keys(reemplazadas))
+    .some(function(op) { return producto_id.indexOf(op + '-') === 0; });
+  return loDioDeAlta && movimientos.every(function(m) {
+    return m.producto_id !== producto_id || m.op_id === ref || reemplazadas[m.op_id];
+  });
 }
 
 /**
@@ -185,7 +209,8 @@ function costoSinLaCompra_(p, hay, historia, vigentes, ref) {
   if (p.ultimo_costo !== ultimo.costo) return {};
   const otros = vigentes.filter(function(r) { return r.op_id !== ref; });
   const propios = vigentes.filter(function(r) { return r.op_id === ref; });
-  if (!otros.length) return costoSinCompras_(historia);
+  const inicial = costoSinCompras_(historia);
+  if (!otros.length) return inicial;
   const antes = JSON.parse(propios[0].antes), despues = JSON.parse(propios[propios.length - 1].despues);
   const anterior = otros[otros.length - 1].costo;
   // La foto sirve solo si no incluye una compra que despues se anulo.
@@ -195,7 +220,13 @@ function costoSinLaCompra_(p, hay, historia, vigentes, ref) {
   const cantidad = propios.reduce(function(s, r) { return s + r.cantidad; }, 0);
   const pagado = propios.reduce(function(s, r) { return s + r.cantidad * r.costo; }, 0);
   const resto = hay - cantidad > 0 ? centavos_((hay * p.costo - pagado) / (hay - cantidad)) : 0;
-  return { costo: resto > 0 ? resto : anterior, ultimo_costo: anterior };
+  const pagados = otros.map(function(r) { return r.costo; }).concat(inicial.costo > 0 ? [inicial.costo] : []);
+  return { costo: resto > 0 ? entre_(resto, pagados) : anterior, ultimo_costo: anterior };
+}
+
+/** `n` sin salirse del menor y el mayor de `valores`. Pura. */
+function entre_(n, valores) {
+  return Math.min(Math.max(n, Math.min.apply(null, valores)), Math.max.apply(null, valores));
 }
 
 /**

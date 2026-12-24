@@ -76,7 +76,7 @@ body:not(:has(#inicio:not([hidden]))) #autoprueba { display: none; }
 .derecha { flex: none; text-align: right; }
 .hay { color: var(--bien); font-weight: 600; }
 .no-hay { color: var(--error); font-weight: 600; }
-dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; }
 dl div { background: var(--suave); border-radius: 12px; padding: 12px; }
 dt { color: var(--texto-2); font-size: 16px; }
 dd { margin: 0; font-size: 24px; }

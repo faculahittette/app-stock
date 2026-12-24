@@ -240,3 +240,46 @@ test('un costo cambiado a mano entre dos compras se respeta al anular la segunda
   ok(anular(app, ok(comprar(app, [de(id, 1, 900)])).op_id));
   assert.equal(ficha(app, id).costo, 200);
 });
+
+test('al azar: el costo nunca sale del rango entre lo pagado que sigue vigente y el costo inicial', () => {
+  for (let semilla = 1; semilla <= 150; semilla++) {
+    const app = nuevo();
+    const ids = [1, 2].map((i) => producto(app, { nombre: 'P' + i, stock: 5, costo: 1000 }));
+    const vivas = [];
+    let s = semilla * 101;
+    const azar = (t) => (s = (s * 48271) % 2147483647) % t;
+    for (let k = 0; k < 14; k++) {
+      const id = ids[azar(2)];
+      if (azar(3) || !vivas.length) {
+        const costo = (azar(9) + 1) * 800;
+        vivas.push({ id, costo, op_id: ok(comprar(app, [de(id, azar(3) + 1, costo)])).op_id });
+      } else ok(anular(app, vivas.splice(azar(vivas.length), 1)[0].op_id));
+      if (!azar(3) && stock(app, ids[0]) > 0) vender(app, ids[0]);
+      ids.forEach((p) => {
+        const rango = [1000, ...vivas.filter((v) => v.id === p).map((v) => v.costo)], costo = ficha(app, p).costo;
+        assert.ok(costo >= Math.min(...rango) && costo <= Math.max(...rango), 'semilla ' + semilla + ' vuelta ' + k + ': ' + costo + ' fuera de ' + rango);
+      });
+    }
+  }
+});
+
+test('anular la corrección de la compra que dio de alta un producto también lo saca del catálogo', () => {
+  const app = nuevo();
+  const nombres = () => ok(app.gas.api_productos()).productos.map((p) => p.nombre);
+  const c = ok(comprar(app, [{ nombre: 'Nuevo', rubro: 'Radiadores', cantidad: 1, importe: 100 }]));
+  const id = ok(app.gas.api_productos()).productos[0].id;
+  const d = ok(comprar(app, [de(id, 2, 100)], { corrige: c.op_id }));
+  const e = ok(comprar(app, [de(id, 3, 100)], { corrige: d.op_id }));
+  ok(anular(app, e.op_id));
+  assert.deepEqual(nombres(), []);
+});
+
+test('un producto dado de alta, corregida la compra y vendido, se queda en el catálogo', () => {
+  const app = nuevo();
+  const c = ok(comprar(app, [{ nombre: 'Nuevo', rubro: 'Radiadores', cantidad: 1, importe: 100 }]));
+  const id = ok(app.gas.api_productos()).productos[0].id;
+  const d = ok(comprar(app, [de(id, 2, 100)], { corrige: c.op_id }));
+  ok(anular(app, ok(vender(app, id)).op_id));
+  ok(anular(app, d.op_id));
+  assert.equal(ok(app.gas.api_productos()).productos.length, 1);
+});
