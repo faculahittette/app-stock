@@ -32,7 +32,7 @@ function api_anotarSalida(datos) {
         return {
           pedidos: (anulada ? anulada.pedidos : [])
             .concat([pedidoAgregar_(HOJAS.LIBRO, [renglonDeLibro_(op, d.tipo, detalle, -monto)])],
-              d.tipo === 'gasto' ? pedidosFijo_(detalle, repite, d.op_id) : []),
+              d.tipo === 'gasto' ? pedidosFijo_(detalle, repite, d.op_id, corrige) : []),
           resultado: { op_id: d.op_id, total: monto }
         };
       });
@@ -48,11 +48,15 @@ function api_dejarDeRepetir(datos) {
   });
 }
 
-/** Pedidos para que `nombre` se pregunte, o no, todos los meses. `op_id`: la carga que lo pide. */
-function pedidosFijo_(nombre, activo, op_id) {
+/**
+ * Pedidos para que `nombre` se pregunte, o no, todos los meses. `op_id`: la carga que lo pide.
+ * `corrige`: la que se reemplaza; si ella lo habia activado, anularla lo apaga en este mismo
+ * guardado y hay que volver a escribir lo que diga la casilla nueva.
+ */
+function pedidosFijo_(nombre, activo, op_id, corrige) {
   const f = filas_(HOJAS.GASTOS_FIJOS).filter(function(x) { return clave_(x.fila.nombre) === clave_(nombre); })[0];
   if (!f) return activo ? [pedidoAgregar_(HOJAS.GASTOS_FIJOS, [{ nombre: nombre, activo: true, op_id: op_id }])] : [];
-  if (f.fila.activo === activo) return [];
+  if (f.fila.activo === activo && !(corrige && f.fila.op_id === corrige)) return [];
   return pedidosActualizar_(HOJAS.GASTOS_FIJOS, f.n, { activo: activo, op_id: op_id });
 }
 

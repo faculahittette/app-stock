@@ -47,7 +47,7 @@ test('pantalla: cargar un producto confirma, lo muestra y deja listo para cargar
   const p = await conFormulario(app);
   p.escribir('p-nombre', '<b>Radiador</b>');
   p.escribir('p-stock', '3');
-  p.escribir('p-precio', '$ 149.000');
+  p.escribir('p-precio', '$\u00a0149.000');
   p.tocar('producto-guardar');
   assert.equal(p.$('producto-guardar').textContent, 'Guardando…');
   assert.equal(p.$('producto-guardar').disabled, true);
@@ -58,7 +58,7 @@ test('pantalla: cargar un producto confirma, lo muestra y deja listo para cargar
   assert.equal(p.$('p-nombre').value, '');
   assert.equal(p.$('p-rubros').querySelector('[aria-pressed=true]').textContent, 'Radiadores');
   p.tocar('producto-volver');
-  assert.deepEqual(filas(p), ['<b>Radiador</b>$ 149.000Hay 3']);
+  assert.deepEqual(filas(p), ['<b>Radiador</b>$\u00a0149.000Hay 3']);
   assert.match(p.$('resumen').textContent, /1 producto, 3 unidades/);
   assert.deepEqual(p.errores, []);
 });
@@ -196,12 +196,12 @@ test('búsqueda: por auto, año dentro del rango, código o marca, en cualquier 
 
 test('números: entiende cómo se escribe la plata acá, y no adivina', async () => {
   const { window: w } = await abrir(cargarProyecto());
-  for (const [t, n] of [['149.000', 149000], ['$ 1.149.000,50', 1149000.5], ['149000', 149000], ['10.5', 10.5], ['0,5', 0.5], ['', ''], [' ', '']]) {
+  for (const [t, n] of [['149.000', 149000], ['$\u00a01.149.000,50', 1149000.5], ['149000', 149000], ['10.5', 10.5], ['0,5', 0.5], ['', ''], [' ', '']]) {
     assert.equal(w.numeroDe(t), n, t);
   }
   for (const t of ['abc', '1.49.000', '-5', '1,2,3', '14900.000']) assert.ok(Number.isNaN(w.numeroDe(t)), t);
-  assert.equal(w.plata(149000), '$ 149.000');
-  assert.equal(w.plata(1149000.5), '$ 1.149.000,50');
+  assert.equal(w.plata(149000), '$\u00a0149.000');
+  assert.equal(w.plata(1149000.5), '$\u00a01.149.000,50');
 });
 
 test('detalle: corregir el conteo actualiza lo que se ve', async () => {
@@ -243,7 +243,7 @@ test('detalle: cambiar datos vuelve a la ficha con lo nuevo; dar de baja vuelve 
   p.tocar('producto-guardar');
   await p.esperar();
   assert.equal(visible(p), 'detalle');
-  assert.match(p.$('d-datos').textContent, /\$ 2\.000/);
+  assert.match(p.$('d-datos').textContent, /\$\s2\.000/);
   p.tocar('editar');
   p.tocar('producto-baja');
   p.tocar('producto-baja');
@@ -256,7 +256,7 @@ test('costos: la app propone el precio a partir del costo; a quien no ve costos 
   const app = cargarProyecto({ costosOcultos: true });
   const p = await conFormulario(app);
   escribir(p, 'p-costo', '100.000');
-  assert.equal(p.$('p-sugerido').textContent, 'Usar $ 169.500 (40% de recargo)');
+  assert.equal(p.$('p-sugerido').textContent, 'Usar $\u00a0169.500 (40% de recargo)');
   p.tocar('p-sugerido');
   assert.equal(p.$('p-precio').value, '169.500');
   assert.equal(p.$('p-sugerido').hidden, true);

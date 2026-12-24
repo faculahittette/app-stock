@@ -192,7 +192,10 @@
     mostrar('comprar');
   };
 
-  window.irAComprar = function () { mostrar('comprar'); };
+  window.irAComprar = function () {
+    if (correccion.ref()) vaciar();      // entrar por «Compré» es una compra nueva
+    mostrar('comprar');
+  };
 
   botonesDeMedios($('c-medios'), comprar);
   $('c-buscar').addEventListener('input', pintarLista);

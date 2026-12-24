@@ -23,7 +23,7 @@ function local(...lista) {
 test('inicio: muestra el mes, con la mercadería al costo; sin ver costos no aparece', async () => {
   const p = await abrir(local({ nombre: 'A' }, { nombre: 'B', costo: '' }));
   assert.equal(p.$('este-mes').hidden, false);
-  assert.match(p.$('mes-resumen').textContent, /Ganaste, sin IVA\$ 0Efectivo en la cajaSin contarMercadería, al costo\$ 300/);
+  assert.match(p.$('mes-resumen').textContent, /Ganaste, sin IVA\$\s0Efectivo en la cajaSin contarMercadería, al costo\$\s300/);
   assert.match(p.$('mes-sin-dato').textContent, /1 producto sin costo/);
   const otro = await abrir(cargarProyecto({ costosOcultos: true }).comoUsuario('hijo@test.com'));
   assert.equal(otro.$('este-mes').hidden, true);
@@ -39,7 +39,7 @@ test('presupuesto: se arma como una venta, se manda por WhatsApp y con dos toque
   await p.esperar(80);
   assert.equal(visible(p), 'presupuestos');
   assert.equal(textoDe(p.$('pr-lista').querySelector('a')),
-    'Hola, te paso el presupuesto:\n1 Radiador Sandero: $ 254.500\nTotal: $ 254.500 (IVA incluido). Válido por 7 días.');
+    'Hola, te paso el presupuesto:\n1 Radiador Sandero: $\u00a0254.500\nTotal: $\u00a0254.500 (IVA incluido). Válido por 7 días.');
   assert.equal(app.filas('libro').length, 0);
   tocar(p, 'pr-lista', 'Se vendió');
   assert.equal(visible(p), 'vender');
@@ -79,11 +79,11 @@ test('precios: muestra cómo quedan antes de cambiar, y se puede deshacer', asyn
   tocar(p, 'pp-por', 'Marca');
   tocar(p, 'pp-valores', 'Valeo');
   escribir(p, 'pp-porcentaje', '20');
-  assert.match(p.$('pp-vista').textContent, /AHoy \$ 1\.000\$ 1\.500/);
+  assert.match(p.$('pp-vista').textContent, /AHoy \$\s1\.000\$\s1\.200/);
   p.tocar('pp-guardar');
   p.tocar('pp-guardar');
   await p.esperar(80);
-  assert.deepEqual(productos(app).map((x) => x.precio), [1500, 1000]);
+  assert.deepEqual(productos(app).map((x) => x.precio), [1200, 1000]);
   p.tocar('aviso-accion');
   await p.esperar(80);
   assert.deepEqual(productos(app).map((x) => x.precio), [1000, 1000]);

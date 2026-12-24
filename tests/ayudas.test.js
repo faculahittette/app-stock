@@ -83,9 +83,9 @@ test('precios: cambia de a muchos solo lo que se vio, y si algo cambió no toca 
   assert.equal(cambiar([{ producto_id: a, antes: 1500, precio: 0 }]).ok, false);
 });
 
-test('precios: el aumento redondea para arriba a $500', () => {
+test('precios: redondea según el tamaño del precio, para arriba al subir y para abajo al bajar', () => {
+  const casos = [[800, -5, 760], [300, 5, 320], [1000, 10, 1100], [9999, 1, 10500], [10200, -5, 9600],
+    [100000, 10, 110000], [100000, -10, 90000], [100100, 10, 110500], [100100, -10, 90000]];
   const app = nuevo();
-  assert.equal(app.gas.precioConAumento_(1000, 10), 1500);
-  assert.equal(app.gas.precioConAumento_(100000, 10), 110000);
-  assert.equal(app.gas.precioConAumento_(100000, -10), 90000);
+  for (const [precio, pct, queda] of casos) assert.equal(app.gas.precioConAumento_(precio, pct), queda, precio + ' ' + pct);
 });

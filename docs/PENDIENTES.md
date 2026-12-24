@@ -43,7 +43,12 @@
 ## Etapa 6: ayudas (en `prueba`)
 - [x] Faltantes por WhatsApp por proveedor, «Me pidieron y no había», presupuestos y cambio de precios de a muchos
 - [ ] Un presupuesto llega por WhatsApp desde el celular y se convierte en venta
-- [ ] Revisión de Opus de las etapas 5 y 6
+- [x] Revisión de Opus de las etapas 5 y 6, y sus correcciones
+
+## Etapa 7: antes de cargar el stock real
+- [ ] Pasar la propiedad de las planillas a la cuenta del dueño; Facundo queda como editor (pausado por Facundo hasta
+  terminar la app). Compartir > Transferir propiedad, y él acepta por mail; el script sigue a la planilla. Primero la
+  de prueba: después, abrir la app con el mismo link y hacer un deploy. Si anda, la real
 
 ## Cada tanto
 - [ ] Versiones guardadas de Apps Script: el máximo es 200 por proyecto (el deploy avisa desde la 150)

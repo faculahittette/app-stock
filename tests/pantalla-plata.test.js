@@ -28,11 +28,11 @@ test('comprar: varios productos con cantidad y costo, uno nuevo, y propone el pr
   assert.equal(visible(p), 'comprar');
   tocar(p, 'c-productos', 'A');
   tocar(p, 'c-productos', 'B');
-  assert.equal(campo(p, 'importe').value, '$ 1.000', 'trae el último costo');
+  assert.equal(campo(p, 'importe').value, '$\u00a01.000', 'trae el último costo');
   assert.equal(p.$('c-renglones').querySelector('.marca').hidden, true, 'sin cambio de costo no propone precio');
   escribir(p, campo(p, 'cantidad'), '10');
   escribir(p, campo(p, 'importe'), '2.000');
-  assert.match(p.$('c-renglones').querySelector('.marca').textContent, /Vender a \$ 3\.500 \(hoy \$ 1\.700\)/);
+  assert.match(p.$('c-renglones').querySelector('.marca').textContent, /Vender a \$\s3\.500 \(hoy \$\s1\.700\)/);
   p.tocar('c-nuevo');
   p.escribir('c-otro-nombre', 'Radiador Uno');
   tocar(p, 'c-otro-rubros', 'Radiadores');
@@ -40,15 +40,15 @@ test('comprar: varios productos con cantidad y costo, uno nuevo, y propone el pr
   tocar(p, 'c-medios', 'Efectivo');
   assert.match(p.$('compra-error').textContent, /el costo de «Radiador Uno»/);
   escribir(p, campo(p, 'importe', 2), '500');
-  assert.equal(p.$('c-total').textContent, '$ 26.015');
+  assert.equal(p.$('c-total').textContent, '$\u00a026.015');
   p.escribir('c-proveedor', 'Sur');
   tocar(p, 'c-medios', 'Efectivo');
   await p.esperar(80);
   assert.equal(visible(p), 'inicio');
-  assert.match(p.$('aviso').textContent, /Compra guardada: \$ 26\.015\. Entraron 12 unidades/);
+  assert.match(p.$('aviso').textContent, /Compra guardada: \$\s26\.015\. Entraron 12 unidades/);
   assert.deepEqual([stock(app, 0), stock(app, 1)], [13, 4]);
   assert.deepEqual(productos(app).map((x) => x.precio), [3500, 1700, 1000]);
-  assert.match(p.$('ultimas').textContent, /Compra, Efectivo, hoy− \$ 26\.015/);
+  assert.match(p.$('ultimas').textContent, /Compra, Efectivo, hoy− \$\s26\.015/);
   assert.deepEqual(p.errores, []);
 });
 
@@ -89,7 +89,7 @@ test('vender: «Corregir» no borra nada hasta guardar, y devuelve lo que se est
   tocar(p, 'ultimas', 'Corregir');
   assert.equal(visible(p), 'vender');
   assert.equal(stock(app, 0), 2);
-  assert.equal(p.$('total').textContent, '$ 1.700');
+  assert.equal(p.$('total').textContent, '$\u00a01.700');
   tocar(p, 'v-corrigiendo', 'Dejar como estaba');
   assert.match(p.$('renglones').textContent, /Arreglo de manguera/, 'vuelve lo que se estaba armando');
   p.tocar('tab-inicio');
@@ -113,7 +113,7 @@ test('gasté: tocar el concepto, escribir el monto y el medio; el de todos los m
   tocar(p, 'g-medios', 'Efectivo');
   await p.esperar(80);
   assert.equal(visible(p), 'inicio');
-  assert.match(p.$('aviso').textContent, /Guardado: Luz, \$ 61\.000/);
+  assert.match(p.$('aviso').textContent, /Guardado: Luz, \$\s61\.000/);
   assert.match(p.$('fijos').textContent, /Pagaste Alquiler/);
   tocar(p, 'fijos', 'Sí, lo mismo');
   await p.esperar(80);
@@ -129,7 +129,7 @@ test('plata: muestra el mes, anota un retiro, cuenta la caja y anula desde la li
   const resumen = () => p.$('p-resumen').textContent;
   p.tocar('tab-plata');
   await p.esperar();
-  assert.match(resumen(), /Entró\$ 1\.210Salió\$ 0Diferencia\$ 1\.210Ganaste, sin IVA\$ 0/);
+  assert.match(resumen(), /Entró\$\s1\.210Salió\$\s0Diferencia\$\s1\.210Ganaste, sin IVA\$\s0/);
   assert.equal(p.$('mes-anterior').disabled, true);
   p.tocar('p-retiro');
   p.escribir('g-monto', '200');
@@ -137,18 +137,52 @@ test('plata: muestra el mes, anota un retiro, cuenta la caja y anula desde la li
   await p.esperar(80);
   p.tocar('tab-plata');
   await p.esperar();
-  assert.match(resumen(), /Salió\$ 200/);
+  assert.match(resumen(), /Salió\$\s200/);
   p.escribir('contado', '1.500');
   p.tocar('caja-guardar');
   await p.esperar(80);
   assert.match(p.$('aviso').textContent, /plata inicial/);
-  assert.match(p.$('caja-texto').textContent, /\$ 1\.500/);
+  assert.match(p.$('caja-texto').textContent, /\$\s1\.500/);
   tocar(p, 'p-filtro', 'Entró');
   tocar(p, 'p-dias', 'Anular');
   tocar(p, 'p-dias', '¿Anular?');
   await p.esperar(80);
-  assert.match(resumen(), /Entró\$ 0/);
+  assert.match(resumen(), /Entró\$\s0/);
   assert.equal(stock(app, 0), 3);
+  assert.deepEqual(p.errores, []);
+});
+
+test('una carga nueva deja la corrección: ni el presupuesto ni «Vendí» ni «Compré» pisan la venta vieja', async () => {
+  const app = local({ nombre: 'A', stock: 9 });
+  app.gas.api_vender({ op_id: 'venta-vieja', medio: 'Efectivo', items: [{ producto_id: 'semilla-0', cantidad: 1, precio: 1700 }] });
+  app.gas.api_presupuestar({ op_id: 'presupuesto-1', items: [{ producto_id: 'semilla-0', cantidad: 1, precio: 800 }] });
+  app.gas.api_comprar({ op_id: 'compra-vieja', medio: 'Efectivo', factura: 'sin_factura', items: [{ producto_id: 'semilla-0', cantidad: 1, importe: 10 }] });
+  const p = await abrir(app);
+  const corregirVenta = () => { p.tocar('tab-inicio'); [...p.$('ultimas').children].at(-1).querySelector('button').click(); };
+  for (const entrada of ['ir-vender', 'ir-manguera']) {
+    corregirVenta();
+    p.tocar('tab-inicio');
+    p.tocar(entrada);
+    assert.equal(p.$('v-corrigiendo').hidden, true, entrada);
+  }
+  corregirVenta();
+  p.tocar('tab-stock');
+  tocar(p, 'productos', 'A');
+  p.tocar('vender-este');
+  assert.equal(p.$('v-corrigiendo').hidden, true, 'vender desde Stock');
+  p.tocar('tab-inicio');
+  tocar(p, 'ultimas', 'Corregir');
+  p.tocar('tab-inicio');
+  p.tocar('ir-comprar');
+  assert.equal(p.$('c-corrigiendo').hidden, true, 'Compré');
+  corregirVenta();
+  p.tocar('tab-inicio');
+  p.tocar('ir-presupuestos');
+  tocar(p, 'pr-lista', 'Se vendió');
+  assert.equal(p.$('v-corrigiendo').hidden, true);
+  tocar(p, 'medios', 'Efectivo');
+  await p.esperar(80);
+  assert.equal(app.gas.api_inicio().hoy.ventas, 2);
   assert.deepEqual(p.errores, []);
 });
 

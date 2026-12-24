@@ -15,10 +15,14 @@ function precioSugerido_(costo, recargo) {
   return Math.ceil(Math.round(exacto * 100) / 100 / REDONDEO) * REDONDEO;
 }
 
-/** Precio con un aumento (o rebaja) en %, redondeado para arriba a $500. Pura; la usa la pantalla. */
+/**
+ * Precio con un aumento (o rebaja) en %. Redondea a $10, $100 o $500 segun el tamaño, para
+ * arriba al subir y para abajo al bajar. Pura; la usa la pantalla.
+ */
 function precioConAumento_(precio, porcentaje) {
-  const REDONDEO = 500;
-  return Math.ceil(Math.round(precio * (100 + porcentaje)) / 100 / REDONDEO) * REDONDEO;
+  const exacto = Math.round(precio * (100 + porcentaje)) / 100;
+  const paso = exacto <= 1000 ? 10 : exacto <= 10000 ? 100 : 500;
+  return (porcentaje < 0 ? Math.floor : Math.ceil)(exacto / paso) * paso;
 }
 
 /**

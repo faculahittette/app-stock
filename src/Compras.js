@@ -34,7 +34,10 @@ function api_comprar(datos) {
       function() {
         const anulada = correccion_(d, ['compra'], usuario, items.map(function(i) { return i.producto_id; }));
         const compra = armarCompra_({ op_id: d.op_id, fecha: fecha, medio: d.medio, usuario: usuario.mail,
-          proveedor: proveedor, factura: d.factura }, items, estadoTras_(anulada));
+          proveedor: proveedor, factura: d.factura }, items, Object.assign(estadoTras_(anulada), {
+          precios: anulada ? preciosVigentes_() : {},
+          posteriores: conCompraPosterior_(fecha, String(d.corrige || ''))
+        }));
         if (anulada) compra.pedidos = anulada.pedidos.concat(compra.pedidos);
         return compra;
       });
@@ -65,10 +68,15 @@ function armarCompra_(compra, items, estado) {
     const p = t.ficha, antes = fotoDe_(p), costo = centavos_(item.importe * factura.costo);
     const habia = stock[p.id] || 0;
     p.costo = costoPromedio_(habia, p.costo, item.cantidad, costo);
-    p.ultimo_costo = costo;
-    p.pedido = '';
-    if (compra.proveedor) p.proveedor = compra.proveedor;
+    // Una compra cargada con fecha anterior a otra no dice cual es el ultimo costo ni el proveedor.
+    if (!estado.posteriores[p.id]) {
+      p.ultimo_costo = costo;
+      p.pedido = '';
+      if (compra.proveedor) p.proveedor = compra.proveedor;
+    }
+    // Al corregir, el precio vigente se conserva salvo que se marque otro.
     if (item.precio !== '') p.precio = item.precio;
+    else if (p.id in estado.precios) p.precio = estado.precios[p.id];
     stock[p.id] = habia + item.cantidad;
     renglones.push({ op_id: compra.op_id, fecha: compra.fecha, producto_id: p.id, detalle: p.nombre, cantidad: item.cantidad,
       costo: costo, importe: item.importe, factura: compra.factura, proveedor: compra.proveedor,
@@ -88,6 +96,28 @@ function armarCompra_(compra, items, estado) {
   });
   return { pedidos: pedidos, resultado: { op_id: compra.op_id, total: total,
     unidades: items.reduce(function(s, i) { return s + i.cantidad; }, 0) } };
+}
+
+/** { producto_id: precio de venta de hoy }. */
+function preciosVigentes_() {
+  const precios = {};
+  leer_(HOJAS.PRODUCTOS).forEach(function(p) { precios[p.id] = p.precio; });
+  return precios;
+}
+
+/** Renglones de compras sin anular, del mas viejo al mas nuevo: por fecha y, a igual fecha, por orden de carga. Pura. */
+function comprasVigentes_(renglones, cerradas) {
+  return renglones.filter(function(r) { return r.cantidad > 0 && cerradas[r.op_id] !== 'anulacion'; })
+    .sort(function(a, b) { return a.fecha.localeCompare(b.fecha); });
+}
+
+/** { producto_id: true } si hay una compra con fecha posterior a `fecha`, sin contar la que se corrige. */
+function conCompraPosterior_(fecha, corrige) {
+  const posteriores = {};
+  comprasVigentes_(leer_(HOJAS.COMPRAS), cerradas_(leer_(HOJAS.LIBRO))).forEach(function(r) {
+    if (r.fecha > fecha && r.op_id !== corrige) posteriores[r.producto_id] = true;
+  });
+  return posteriores;
 }
 
 /** { n, ficha } de un producto existente: el mismo para todos sus renglones. */
@@ -132,7 +162,7 @@ function fichasSinLaCompra_(ref, conservar) {
     const p = f.fila, historia = renglones.filter(function(r) { return r.producto_id === p.id; });
     const propios = historia.filter(function(r) { return r.op_id === ref; });
     if (!propios.length) return;
-    const vigentes = historia.filter(function(r) { return cerradas[r.op_id] !== 'anulacion'; });
+    const vigentes = comprasVigentes_(historia, cerradas);
     const antes = JSON.parse(propios[0].antes), despues = JSON.parse(propios[propios.length - 1].despues);
     const volver = {};
     ['precio', 'pedido', 'proveedor'].forEach(function(c) { if (p[c] === despues[c]) volver[c] = antes[c]; });
@@ -147,22 +177,38 @@ function fichasSinLaCompra_(ref, conservar) {
 
 /**
  * { costo, ultimo_costo } sin la compra `ref`, o nada si el costo se cambio a mano.
- * `historia`: todos los renglones de compra del producto; `vigentes`: los no anulados. Pura.
+ * `historia`: todos los renglones de compra del producto, por orden de carga;
+ * `vigentes`: los no anulados, del mas viejo al mas nuevo. Pura.
  */
 function costoSinLaCompra_(p, hay, historia, vigentes, ref) {
   const ultimo = vigentes[vigentes.length - 1];
   if (p.ultimo_costo !== ultimo.costo) return {};
   const otros = vigentes.filter(function(r) { return r.op_id !== ref; });
   const propios = vigentes.filter(function(r) { return r.op_id === ref; });
+  if (!otros.length) return costoSinCompras_(historia);
   const antes = JSON.parse(propios[0].antes), despues = JSON.parse(propios[propios.length - 1].despues);
-  if (ultimo.op_id === ref && p.costo === despues.costo) return { costo: antes.costo, ultimo_costo: antes.ultimo_costo };
-  const inicial = JSON.parse(historia[0].antes);
-  if (!otros.length) return { costo: inicial.costo, ultimo_costo: inicial.ultimo_costo };
+  const anterior = otros[otros.length - 1].costo;
+  // La foto sirve solo si no incluye una compra que despues se anulo.
+  if (ultimo.op_id === ref && p.costo === despues.costo && antes.ultimo_costo === anterior) {
+    return { costo: antes.costo, ultimo_costo: antes.ultimo_costo };
+  }
   const cantidad = propios.reduce(function(s, r) { return s + r.cantidad; }, 0);
   const pagado = propios.reduce(function(s, r) { return s + r.cantidad * r.costo; }, 0);
   const resto = hay - cantidad > 0 ? centavos_((hay * p.costo - pagado) / (hay - cantidad)) : 0;
-  const anterior = otros[otros.length - 1].costo;
   return { costo: resto > 0 ? resto : anterior, ultimo_costo: anterior };
+}
+
+/**
+ * El costo que no venia de ninguna compra: el de la ultima foto cuyo ultimo costo no
+ * es el de una compra cargada antes (el inicial, o uno puesto a mano despues). Pura.
+ */
+function costoSinCompras_(historia) {
+  const limpias = historia.filter(function(r, k) {
+    const ultimo = JSON.parse(r.antes).ultimo_costo;
+    return !historia.slice(0, k).some(function(x) { return x.costo === ultimo; });
+  });
+  const antes = JSON.parse(limpias[limpias.length - 1].antes);
+  return { costo: antes.costo, ultimo_costo: antes.ultimo_costo };
 }
 
 function pedidosDeFichas_(fichas) {

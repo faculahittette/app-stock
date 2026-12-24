@@ -182,3 +182,61 @@ test('al azar con todo mezclado: stock y caja cierran, y anular todo vuelve al p
   const p = plata(app);
   assert.deepEqual([p.caja, p.entro, p.salio, p.ganancia], [0, 0, 0, 0]);
 });
+
+test('corregir el gasto que activó «todos los meses» no lo saca; la casilla nueva manda, también con otro nombre', () => {
+  const app = nuevo();
+  const g = ok(salida(app, { detalle: 'Alquiler', monto: 5, repite: true }));
+  const h = ok(salida(app, { detalle: 'Alquiler', monto: 6, repite: true, corrige: g.op_id }));
+  assert.deepEqual(plata(app).fijos, ['Alquiler']);
+  const i = ok(salida(app, { detalle: 'Alquiler local', monto: 6, repite: true, corrige: h.op_id }));
+  assert.deepEqual(plata(app).fijos, ['Alquiler local']);
+  ok(salida(app, { detalle: 'Alquiler local', monto: 6, repite: false, corrige: i.op_id }));
+  assert.deepEqual(plata(app).fijos, []);
+});
+
+test('corregir una compra conserva el precio vigente, y anular la corregida lo devuelve', () => {
+  const app = nuevo();
+  const id = producto(app, { stock: 1, costo: 100, precio: 200 });
+  const c = ok(comprar(app, [{ ...de(id, 1, 900), precio: 1500 }]));
+  const d = ok(comprar(app, [de(id, 1, 900)], { medio: 'Tarjeta', corrige: c.op_id }));
+  assert.equal(ficha(app, id).precio, 1500);
+  ok(anular(app, d.op_id));
+  assert.deepEqual([ficha(app, id).precio, ficha(app, id).costo], [200, 100]);
+});
+
+test('corregir o cargar una compra vieja no pisa el último costo, el proveedor ni «Ya lo pedí» de la más nueva', () => {
+  const app = nuevo();
+  const id = producto(app, { stock: 1, costo: 100 });
+  const vieja = ok(comprar(app, [de(id, 1, 100)], { fecha: '2026-11-01', proveedor: 'Viejo' }));
+  ok(comprar(app, [de(id, 1, 900)], { proveedor: 'Nuevo' }));
+  ok(app.gas.api_marcarPedido({ op_id: op(), producto_id: id, pedido: true }));
+  ok(comprar(app, [de(id, 1, 100)], { fecha: '2026-11-01', proveedor: 'Viejo', corrige: vieja.op_id }));
+  const p = ficha(app, id);
+  assert.deepEqual([p.ultimo, p.proveedor, p.pedido], [900, 'Nuevo', true]);
+});
+
+test('anular todas las compras vuelve al costo inicial aunque la foto incluya una ya anulada', () => {
+  for (let semilla = 1; semilla <= 40; semilla++) {
+    const app = nuevo();
+    const id = producto(app, { stock: 5, costo: 1000 });
+    const vivas = [];
+    let s = semilla * 101;
+    const azar = (t) => (s = (s * 48271) % 2147483647) % t;
+    for (let k = 0; k < 12; k++) {
+      if (azar(3) || !vivas.length) vivas.push(ok(comprar(app, [de(id, azar(3) + 1, (azar(9) + 1) * 1000)])).op_id);
+      else ok(anular(app, vivas.splice(azar(vivas.length), 1)[0]));
+      if (!azar(4)) vender(app, id);
+    }
+    while (vivas.length) ok(anular(app, vivas.splice(azar(vivas.length), 1)[0]));
+    assert.equal(ficha(app, id).costo, 1000, 'semilla ' + semilla);
+  }
+});
+
+test('un costo cambiado a mano entre dos compras se respeta al anular la segunda', () => {
+  const app = nuevo();
+  const id = producto(app, { nombre: 'A', stock: 1, costo: 100 });
+  ok(anular(app, ok(comprar(app, [de(id, 1, 900)])).op_id));
+  ok(app.gas.api_guardarProducto({ op_id: op(), id, rubro: 'Radiadores', nombre: 'A', costo: 200 }));
+  ok(anular(app, ok(comprar(app, [de(id, 1, 900)])).op_id));
+  assert.equal(ficha(app, id).costo, 200);
+});

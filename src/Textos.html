@@ -3,7 +3,7 @@
 
 /** 149000.5 -> '$ 149.000,50' */
 function plata(n) {
-  return '$ ' + Number(n).toLocaleString('es-AR', n % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {});
+  return '$\u00a0' + Number(n).toLocaleString('es-AR', n % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {});
 }
 
 /**

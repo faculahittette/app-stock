@@ -114,7 +114,7 @@
       [sin && sin + ' sin stock', l.length - sin && (l.length - sin) + ' por terminarse'].filter(Boolean).join(', ') + '.';
   }
 
-  $('ir-vender').addEventListener('click', function () { mostrar('vender'); });
+  $('ir-vender').addEventListener('click', function () { irAVender(); });
   $('ir-manguera').addEventListener('click', function () { venderManguera(); });
   $('ir-gasto').addEventListener('click', function () { anotarSalida('gasto'); });
   $('ir-comprar').addEventListener('click', function () { irAComprar(); });

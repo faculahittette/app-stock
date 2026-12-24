@@ -158,6 +158,7 @@ var precioManguera = '';
     cargar(m.carga.items, m.carga.presupuesto, m.fecha);
   };
   window.venderPresupuesto = function (p) {
+    dejarCorreccion();
     cargar(p.items.map(function (i) {
       return { producto_id: i.producto_id, detalle: i.detalle, cantidad: i.cantidad, precio: i.precio, servicio: i.servicio };
     }), p.op_id, '');
@@ -167,8 +168,12 @@ var precioManguera = '';
     enviar(perdido, { detalle: detalle, nombre: detalle }, boton, error);
   }
 
-  window.venderProducto = function (p) { sumarProducto(p); mostrar('vender'); };
-  window.venderManguera = function () { sumarManguera(); mostrar('vender'); };
+  /** Entrar por otro lado es una carga nueva: se deja la correccion y vuelve lo que se estaba armando. */
+  function dejarCorreccion() { if (correccion.ref()) vaciar(); }
+
+  window.irAVender = function () { dejarCorreccion(); mostrar('vender'); };
+  window.venderProducto = function (p) { dejarCorreccion(); sumarProducto(p); mostrar('vender'); };
+  window.venderManguera = function () { dejarCorreccion(); sumarManguera(); mostrar('vender'); };
 
   botonesDeMedios($('medios'), vender);
   $('presupuestar').addEventListener('click', function () {
