@@ -1,4 +1,10 @@
 {
-  "main": { "scriptId": "REEMPLAZAR", "deploymentId": "REEMPLAZAR" },
-  "prueba": { "scriptId": "REEMPLAZAR", "deploymentId": "REEMPLAZAR" }
+  "main": {
+    "scriptId": "1cyUk42YRs0xLMAoXmUgcAWffF21jvCdHVhOfJyNSm_7WRk13bQ8u8pA4",
+    "deploymentId": "AKfycbzTCZQdLwnYh3O6PeHlV813twuYSNYvc3j6L24hqygPpAaQszgaPMgnZ_f17IE4whg35w"
+  },
+  "prueba": {
+    "scriptId": "1FNc68NDTo_i3CVu638Cd-PEtgWI0pqMrNlD1LQZRNSIdfel6UsieY7iu",
+    "deploymentId": "REEMPLAZAR"
+  }
 }
