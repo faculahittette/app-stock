@@ -284,6 +284,6 @@ test('pantalla: el navegador probó el servidor: autoprueba desde el botón', as
   const p = await abrir(cargarProyecto({ destino: 'prueba' }).comoUsuario('admin@test.com'));
   p.tocar('autoprueba-correr');
   await p.esperar();
-  assert.equal(p.$('autoprueba-lista').children.length, 6);
+  assert.equal(p.$('autoprueba-lista').children.length, 7);
   assert.doesNotMatch(p.$('autoprueba-lista').textContent, /FALLÓ/);
 });

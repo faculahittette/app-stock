@@ -1,0 +1,80 @@
+<section class="pantalla" id="precios" data-tab="lista" data-titulo="Cambiar precios" hidden>
+  <button class="volver" id="pp-volver">Volver</button>
+  <p class="etiqueta">¿A cuáles?</p>
+  <div class="opciones" id="pp-por"></div>
+  <div class="opciones" id="pp-valores"></div>
+  <label>¿Cuánto % suben? Con un menos adelante, bajan<input id="pp-porcentaje" inputmode="text" maxlength="6" autocomplete="off" placeholder="Ej.: 10"></label>
+  <p class="mensaje error" id="pp-error" hidden></p>
+  <ul id="pp-vista"></ul>
+  <button id="pp-guardar" hidden></button>
+</section>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var TODOS = 'Todos';
+  var CRITERIOS = { Rubro: 'rubro', Marca: 'marca', Proveedor: 'proveedor' };
+  var carga = crearCarga('api_cambiarPrecios');
+  var por = 'Rubro', valor = TODOS, cambios = [];
+
+  function porcentaje() {
+    var t = $('pp-porcentaje').value.trim().replace('%', '').replace(',', '.');
+    var n = Number(t);
+    return t && n > -100 && n <= 1000 ? n : 0;
+  }
+
+  /** Los que tienen precio y cumplen el criterio, con el precio que quedaria. */
+  function calcular() {
+    var campo = CRITERIOS[por], pct = porcentaje();
+    return !pct ? [] : catalogo.productos.filter(function (p) {
+      return p.precio !== '' && (valor === TODOS || p[campo] === valor);
+    }).map(function (p) {
+      return { producto_id: p.id, detalle: p.nombre, antes: p.precio, precio: precioConAumento_(p.precio, pct) };
+    }).filter(function (c) { return c.precio !== c.antes && c.precio > 0; });
+  }
+
+  function pintar() {
+    pintarOpciones($('pp-por'), Object.keys(CRITERIOS), por, function (x) { por = x; valor = TODOS; pintar(); });
+    var valores = catalogo.productos.map(function (p) { return p[CRITERIOS[por]]; })
+      .filter(function (v, i, todos) { return v && todos.indexOf(v) === i; }).sort();
+    pintarOpciones($('pp-valores'), [TODOS].concat(valores), valor, function (v) { valor = v; pintar(); });
+    pintarVista();
+  }
+
+  function pintarVista() {
+    cambios = calcular();
+    $('pp-vista').replaceChildren.apply($('pp-vista'), cambios.map(function (c) {
+      return elem('li', {}, [elem('div', { clase: 'fila' }, [elem('b', { texto: c.detalle }),
+        elem('span', { clase: 'derecha' }, [elem('small', { texto: 'Hoy ' + plata(c.antes) }), elem('b', { texto: plata(c.precio) })])])]);
+    }));
+    $('pp-guardar').hidden = !cambios.length;
+    $('pp-guardar').textContent = 'Cambiar ' + cuantos(cambios.length, 'precio', 'precios');
+    mostrarError($('pp-error'), '');
+  }
+
+  function guardar(boton) {
+    enviar(carga, { cambios: cambios, nombre: 'Cambio de precios' }, boton, $('pp-error'));
+  }
+
+  window.cambiarPrecios = function () { $('pp-porcentaje').value = ''; pintar(); mostrar('precios'); };
+
+  $('pp-porcentaje').addEventListener('input', pintarVista);
+  conConfirmacion($('pp-guardar'), 'Sí, cambiarlos', guardar);
+  $('pp-volver').addEventListener('click', function () { volver('lista'); });
+  document.addEventListener('catalogo', function () { if (!$('precios').hidden) pintar(); });
+  document.addEventListener('guardado', function (ev) {
+    if (ev.detail.fn !== carga.fn) return;
+    var hechos = ev.detail.datos.cambios, nombre = ev.detail.datos.nombre;
+    $('pp-porcentaje').value = '';
+    pintarVista();
+    volver('lista');
+    // Deshacer es el mismo cambio al reves. El propio deshacer no vuelve a ofrecerlo.
+    if (nombre !== 'Cambio de precios') { avisar('Precios como estaban.'); return; }
+    avisar('Cambiados ' + cuantos(hechos.length, 'precio', 'precios') + '.', { texto: 'Deshacer', alTocar: function () {
+      enviar(carga, { nombre: 'Deshacer precios', cambios: hechos.map(function (c) {
+        return { producto_id: c.producto_id, antes: c.precio, precio: c.antes };
+      }) }, elem('button', {}), $('pp-error'));
+    } });
+  });
+})();
+</script>

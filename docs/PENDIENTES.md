@@ -31,19 +31,19 @@
 ## Etapa 4: compras, gastos y Plata (en `prueba`)
 - [x] Compras, gastos, gastos de todos los meses, retiros, pago de IVA, caja y pestaña Plata
 - [x] Anular y corregir desde la app, también cargas viejas (Plata las lista todas)
-- [ ] La autoprueba pasa en Google (6 comprobaciones, app de prueba)
-- [ ] Revisión de Opus: plata, stock y permisos
+- [ ] La autoprueba pasa en Google (7 comprobaciones, app de prueba)
+- [x] Revisión de Opus: plata, stock y permisos, y sus correcciones
 - [ ] Facundo: un día completo de prueba cierra sin diferencias; después pasa a `main`
-- [ ] Gastos con factura A (restar sin IVA): hoy todos restan por el total
+- [x] Gastos con factura A (restan sin IVA)
 
-## Etapa 5: resultado
-- [x] Plata avisa cuántas ventas quedaron sin costo conocido
-- [ ] Lo mismo en Inicio, con el stock valorizado
+## Etapa 5: Inicio (en `prueba`)
+- [x] Ganancia del mes, efectivo en la caja y mercadería al costo por rubro; avisa lo que no se pudo contar
+- [ ] Facundo: los números coinciden con una cuenta hecha a mano
 
-## Etapa 7: antes de cargar el stock real
-- [ ] Pasar la propiedad de las planillas a la cuenta del dueño; Facundo queda como editor (pausado por Facundo hasta
-  terminar la app). Compartir > Transferir propiedad, y él acepta por mail; el script sigue a la planilla. Primero la
-  de prueba: después, abrir la app con el mismo link y hacer un deploy. Si anda, la real
+## Etapa 6: ayudas (en `prueba`)
+- [x] Faltantes por WhatsApp por proveedor, «Me pidieron y no había», presupuestos y cambio de precios de a muchos
+- [ ] Un presupuesto llega por WhatsApp desde el celular y se convierte en venta
+- [ ] Revisión de Opus de las etapas 5 y 6
 
 ## Cada tanto
 - [ ] Versiones guardadas de Apps Script: el máximo es 200 por proyecto (el deploy avisa desde la 150)

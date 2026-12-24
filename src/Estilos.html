@@ -27,6 +27,9 @@ input[type=search] { border-color: var(--base); height: 60px; }
 button { min-height: 56px; width: 100%; padding: 0 20px; border: 0; border-radius: 12px; font: inherit; font-weight: 700;
   color: #fff; background: var(--accion); cursor: pointer; }
 button.secundario { background: var(--base); }
+a.boton { display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 8px 20px; border-radius: 12px;
+  color: #fff; font-weight: 700; text-align: center; text-decoration: none; }
+a.secundario { background: var(--base); }
 button.claro { background: none; color: var(--texto); border: 2px solid var(--linea); font-weight: 600; }
 button.volver { width: auto; min-height: 48px; padding: 0 16px 0 12px; background: var(--suave); color: var(--texto); font-weight: 600; }
 button.volver::before { content: '‹ '; }
@@ -49,7 +52,12 @@ small { display: block; color: var(--texto-2); font-size: 16px; font-weight: 400
 .marca { display: flex; align-items: center; gap: 12px; min-height: 52px; margin-top: 8px; font-weight: 500; }
 .marca input { width: 28px; height: 28px; margin: 0; flex: none; accent-color: var(--foco); }
 .botones .mediano { margin-top: 0; }
-#fijos .cartel { margin: 16px 0 0; }
+#fijos .cartel, #ir-presupuestos { margin: 16px 0 0; }
+#mandar a { margin-top: 10px; }
+#este-mes dl div:first-child { grid-column: 1 / -1; }
+#ver-plata { margin-top: 10px; }
+.botones a.boton { flex: 1 1 140px; }
+.linea { display: block; }
 .mes { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 #autoprueba { margin-top: 56px; }
 #autoprueba li { padding: 12px 0; }

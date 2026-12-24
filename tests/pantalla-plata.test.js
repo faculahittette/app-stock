@@ -52,7 +52,7 @@ test('comprar: varios productos con cantidad y costo, uno nuevo, y propone el pr
   assert.deepEqual(p.errores, []);
 });
 
-test('comprar: «Corregir» anula y deja la compra cargada para arreglarla', async () => {
+test('comprar: «Corregir» deja la compra cargada para arreglarla', async () => {
   const app = local({ nombre: 'A' });
   const p = await abrir(app);
   p.tocar('tab-comprar');
@@ -63,32 +63,42 @@ test('comprar: «Corregir» anula y deja la compra cargada para arreglarla', asy
   await p.esperar(80);
   assert.equal(stock(app, 0), 8);
   tocar(p, 'ultimas', 'Corregir');
-  tocar(p, 'ultimas', '¿Corregir?');
-  await p.esperar(80);
   assert.equal(visible(p), 'comprar');
-  assert.equal(stock(app, 0), 3);
+  assert.equal(stock(app, 0), 8, 'hasta guardar no cambia nada');
+  assert.match(p.$('c-corrigiendo').textContent, /Estás corrigiendo/);
   assert.equal(campo(p, 'cantidad').value, '5');
   assert.equal(p.$('c-factura').querySelector('[aria-pressed=true]').textContent, 'Sin factura');
   escribir(p, campo(p, 'cantidad'), '2');
   tocar(p, 'c-medios', 'Transferencia');
   await p.esperar(80);
   assert.equal(stock(app, 0), 5);
+  assert.equal(p.$('c-corrigiendo').hidden, true);
   assert.deepEqual(p.errores, []);
 });
 
-test('vender: «Corregir» anula y vuelve a llenar la venta', async () => {
+test('vender: «Corregir» no borra nada hasta guardar, y devuelve lo que se estaba armando', async () => {
   const app = local({ nombre: 'A' });
   const p = await abrir(app);
   p.tocar('tab-vender');
   tocar(p, 'v-productos', 'A');
   tocar(p, 'medios', 'Efectivo');
   await p.esperar(80);
+  p.tocar('tab-vender');
+  p.tocar('v-manguera');
+  p.tocar('tab-inicio');
   tocar(p, 'ultimas', 'Corregir');
-  tocar(p, 'ultimas', '¿Corregir?');
-  await p.esperar(80);
   assert.equal(visible(p), 'vender');
-  assert.equal(stock(app, 0), 3);
+  assert.equal(stock(app, 0), 2);
   assert.equal(p.$('total').textContent, '$ 1.700');
+  tocar(p, 'v-corrigiendo', 'Dejar como estaba');
+  assert.match(p.$('renglones').textContent, /Arreglo de manguera/, 'vuelve lo que se estaba armando');
+  p.tocar('tab-inicio');
+  tocar(p, 'ultimas', 'Corregir');
+  tocar(p, 'medios', 'Tarjeta');
+  await p.esperar(80);
+  assert.match(p.$('aviso').textContent, /Corregida/);
+  assert.equal(app.filas('libro').filter((l) => l[3] === 'venta').length, 2);
+  assert.equal(stock(app, 0), 2);
   assert.deepEqual(p.errores, []);
 });
 
@@ -139,6 +149,26 @@ test('plata: muestra el mes, anota un retiro, cuenta la caja y anula desde la li
   await p.esperar(80);
   assert.match(resumen(), /Entró\$ 0/);
   assert.equal(stock(app, 0), 3);
+  assert.deepEqual(p.errores, []);
+});
+
+test('gasto con factura A: sugiere el IVA y se puede cambiar; y el proveedor no pisa lo elegido', async () => {
+  const app = local({ nombre: 'A' });
+  const p = await abrir(app, { guardado: { 'factura:Sur': '"sin_factura"' } });
+  p.tocar('ir-gasto');
+  tocar(p, 'g-conocidos', 'Internet');
+  escribir(p, p.$('g-monto'), '12.100');
+  p.tocar('g-factura');
+  assert.equal(p.$('g-iva').value, '2100');
+  tocar(p, 'g-medios', 'Efectivo');
+  await p.esperar(80);
+  assert.equal(app.filas('libro')[0][9], 2100);
+  p.tocar('tab-comprar');
+  tocar(p, 'c-productos', 'A');
+  tocar(p, 'c-factura', 'Con IVA');
+  p.escribir('c-proveedor', 'Sur');
+  p.$('c-proveedor').dispatchEvent(new p.window.Event('change'));
+  assert.equal(p.$('c-factura').querySelector('[aria-pressed=true]').textContent, 'Con IVA');
   assert.deepEqual(p.errores, []);
 });
 

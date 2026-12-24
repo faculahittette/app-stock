@@ -55,3 +55,24 @@ function buscar(productos, texto) {
   });
 }
 </script>
+<script>
+/* Los mensajes que se mandan por WhatsApp: el enlace abre WhatsApp con el texto escrito y la persona elige a quien. */
+
+function enlaceWhatsApp(texto) { return 'https://wa.me/?text=' + encodeURIComponent(texto); }
+
+var VALIDEZ_DIAS = 7;
+
+/** items: [{ detalle, cantidad, precio }] */
+function mensajeDePresupuesto(items, total) {
+  return ['Hola, te paso el presupuesto:'].concat(items.map(function (i) {
+    return i.cantidad + ' ' + i.detalle + ': ' + plata(i.cantidad * i.precio);
+  }), 'Total: ' + plata(total) + ' (IVA incluido). Válido por ' + VALIDEZ_DIAS + ' días.').join('\n');
+}
+
+/** Lista para el proveedor, sin precios ni stock. */
+function mensajeDeFaltantes(productos) {
+  return ['Hola, necesito reponer:'].concat(productos.map(function (p) {
+    return '- ' + [p.nombre, p.autos, p.marca].filter(Boolean).join(', ');
+  })).join('\n');
+}
+</script>

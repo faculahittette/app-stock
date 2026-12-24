@@ -13,6 +13,7 @@
     <details id="p-mas">
       <summary>Más datos (se pueden completar después)</summary>
       <label>Marca del repuesto<input id="p-marca" maxlength="40" autocomplete="off"></label>
+      <label>¿A quién se lo comprás?<input id="p-proveedor" maxlength="40" autocomplete="off" list="proveedores"></label>
       <label>Código. Si tiene más de uno, separalos con coma<input id="p-codigo" maxlength="80" autocomplete="off"></label>
       <label>Avisame cuando queden<input id="p-minimo" inputmode="numeric" maxlength="4" autocomplete="off"></label>
     </details>
@@ -27,7 +28,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var carga = crearCarga('api_guardarProducto');
   var actual = null, rubro = '';
-  var TEXTOS = ['nombre', 'autos', 'marca', 'codigo'], NUMEROS = ['stock', 'costo', 'precio', 'minimo'];
+  var TEXTOS = ['nombre', 'autos', 'marca', 'codigo', 'proveedor'], NUMEROS = ['stock', 'costo', 'precio', 'minimo'];
 
   function pintarRubros() {
     pintarOpciones($('p-rubros'), ARRANQUE.rubros, rubro, function (r) { rubro = r; pintarRubros(); });

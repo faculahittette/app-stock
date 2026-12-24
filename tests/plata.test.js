@@ -108,8 +108,8 @@ test('salidas: gasto resta caja y ganancia; retiro y pago de IVA solo la caja', 
 test('gasto de todos los meses: pregunta recién el mes siguiente, con el último monto, hasta que se quita', () => {
   const app = nuevo();
   ok(salida(app, { tipo: 'gasto', detalle: 'Alquiler', monto: 420000, medio: 'Transferencia', fecha: '2026-11-05', repite: true }));
-  assert.deepEqual(inicio(app).fijos, [{ nombre: 'Alquiler', monto: 420000, medio: 'Transferencia' }]);
-  const pago = ok(salida(app, { tipo: 'gasto', detalle: 'alquiler', monto: 450000 }));
+  assert.deepEqual(inicio(app).fijos, [{ nombre: 'Alquiler', monto: 420000, medio: 'Transferencia', iva: '' }]);
+  const pago = ok(salida(app, { tipo: 'gasto', detalle: 'alquiler', monto: 450000, repite: true }));
   assert.deepEqual(inicio(app).fijos, []);
   ok(anular(app, pago.op_id));
   assert.equal(inicio(app).fijos.length, 1);
@@ -159,7 +159,7 @@ test('lo último: trae lo necesario para corregir, y la autoprueba no aparece', 
   vender(app, id, 500);
   ok(comprar(app, [de(id, 2, 7)], { proveedor: 'Sur' }));
   const [compra, venta] = inicio(app).ultimas;
-  assert.deepEqual(venta.carga, { items: [{ producto_id: id, detalle: 'A', cantidad: 1, precio: 500, servicio: false }] });
+  assert.deepEqual(venta.carga, { items: [{ producto_id: id, detalle: 'A', cantidad: 1, precio: 500, servicio: false }], presupuesto: '' });
   assert.deepEqual(compra.carga, { factura: 'con_iva', proveedor: 'Sur', items: [{ producto_id: id, detalle: 'A', cantidad: 2, importe: 7 }] });
   assert.deepEqual(inicio(app).proveedores, ['Sur']);
   const auto = producto(app, { nombre: 'Autoprueba 9953a188', stock: 3 });

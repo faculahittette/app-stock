@@ -1,4 +1,5 @@
 <section class="pantalla" id="comprar" data-tab="comprar" data-titulo="¿Qué compraste?" hidden>
+  <div class="cartel" id="c-corrigiendo" hidden></div>
   <div class="carga" id="compra">
     <div>
       <input id="c-buscar" type="search" autocomplete="off" aria-label="Buscar lo que compraste" placeholder="Ej.: radiador gol 2012">
@@ -36,6 +37,21 @@
   var carga = crearCarga('api_comprar');
   var carro = [], factura = almacen.leer('factura') || 'sin_iva', rubro = '';
   var dia = selectorDeDia($('c-dias'), $('c-fecha-campo')), repetidas = crearGuardiaDeRepetidos();
+  var apartada = null;       // lo que se estaba armando cuando se toco «Corregir»
+  var correccion = cartelDeCorreccion($('c-corrigiendo'), function () { vaciar(); volver('inicio'); });
+  var facturaElegida = false;      // la persona ya dijo como son los costos: no se cambia sola
+
+  /** Deja el carro como estaba antes de corregir, o vacio. */
+  function vaciar() {
+    correccion.terminar();
+    carro = apartada ? apartada.carro : [];
+    $('c-proveedor').value = apartada ? apartada.proveedor : '';
+    factura = apartada ? apartada.factura : factura;
+    apartada = null;
+    facturaElegida = false;
+    dia.poner('');
+    pintar();
+  }
 
   /** El costo que se muestra: lo escrito, o el de la ultima compra como figuraria en esta. */
   function importeDe(i) {
@@ -55,7 +71,8 @@
     var recargo = p && p.ultimo && p.precio ? p.precio * 100 / precioSinRedondear(p.ultimo) - 100 : ARRANQUE.recargo;
     var precio = precioSugerido_(costo, recargo);
     if (p && precio === p.precio) return null;
-    return { precio: precio, marcado: !p || p.precio === '' || !!p.ultimo,
+    // Bajar un precio tiene que ser a proposito: viene sin marcar.
+    return { precio: precio, marcado: !p || p.precio === '' || (!!p.ultimo && precio > p.precio),
       texto: 'Vender a ' + plata(precio) + (p && p.precio !== '' ? ' (hoy ' + plata(p.precio) + ')' : '') };
   }
 
@@ -91,6 +108,7 @@
     $('c-carro').hidden = !carro.length;
     pintarOpciones($('c-factura'), Object.keys(FACTURAS).map(function (k) { return FACTURAS[k]; }), FACTURAS[factura], function (t) {
       factura = Object.keys(FACTURAS).find(function (k) { return FACTURAS[k] === t; });
+      facturaElegida = true;
       pintarCarro();
     });
     $('c-renglones').replaceChildren.apply($('c-renglones'), carro.map(renglon));
@@ -139,7 +157,7 @@
     var fecha = dia.fecha();
     if (fecha === null) return mostrarError($('compra-error'), 'Elegí qué día fue.');
     var datos = { fecha: fecha, medio: medio, proveedor: $('c-proveedor').value.trim(), factura: factura,
-      nombre: carro.map(function (i) { return i.detalle; }).join(' + '), items: carro.map(renglonParaGuardar) };
+      nombre: carro.map(function (i) { return i.detalle; }).join(' + '), items: carro.map(renglonParaGuardar), corrige: correccion.ref() };
     if (repetidas.esRepetida(datos)) {
       return mostrarError($('compra-error'), 'Recién cargaste una compra igual. Si es otra, tocá ' + medio + ' de nuevo.');
     }
@@ -150,13 +168,11 @@
     repetidas.guardada(datos);
     almacen.poner('factura', datos.factura);
     if (datos.proveedor) almacen.poner('factura:' + datos.proveedor, datos.factura);
-    carro = [];
-    dia.poner('');
-    $('c-proveedor').value = '';
-    pintar();
+    vaciar();
     volver('inicio');
-    avisar('Compra guardada: ' + plata(r.total) + '. ' + (r.unidades === 1 ? 'Entró 1 unidad' : 'Entraron ' + r.unidades + ' unidades') + ' al stock.',
-      { texto: 'Deshacer', alTocar: function () { anularCarga(r.op_id, datos.nombre); } });
+    avisar((datos.corrige ? 'Corregida: ' : 'Compra guardada: ') + plata(r.total) + '. ' +
+      (r.unidades === 1 ? 'Entró 1 unidad' : 'Entraron ' + r.unidades + ' unidades') + ' al stock.',
+      datos.corrige ? null : { texto: 'Deshacer', alTocar: function () { anularCarga(r.op_id, datos.nombre); } });
   }
 
   function pintarRubros() {
@@ -164,6 +180,9 @@
   }
 
   corregir.compra = function (m) {
+    if (!correccion.ref() && carro.length) apartada = { carro: carro, proveedor: $('c-proveedor').value, factura: factura };
+    correccion.empezar(m);
+    facturaElegida = true;
     factura = m.carga.factura;
     carro = m.carga.items.map(function (i) { return Object.assign({}, i); });
     $('c-proveedor').value = m.carga.proveedor;
@@ -179,7 +198,8 @@
   $('c-buscar').addEventListener('input', pintarLista);
   $('c-proveedor').addEventListener('change', function () {
     var recordada = almacen.leer('factura:' + $('c-proveedor').value.trim());
-    if (recordada) { factura = recordada; pintarCarro(); }
+    var escribioCostos = carro.some(function (i) { return i.importe !== undefined; });
+    if (recordada && !facturaElegida && !escribioCostos) { factura = recordada; pintarCarro(); }
   });
   $('c-nuevo').addEventListener('click', function () {
     $('c-otro').hidden = !$('c-otro').hidden;

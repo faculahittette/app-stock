@@ -1,9 +1,18 @@
 <section class="pantalla" id="lista" data-tab="lista" data-titulo="¿Qué buscás?" hidden>
   <input id="buscar" type="search" autocomplete="off" aria-label="Buscar" placeholder="Auto, código o marca">
   <div class="opciones" id="rubros"></div>
-  <button id="agregar" class="claro">Agregar un producto</button>
+  <div class="botones">
+    <button id="agregar" class="claro">Agregar un producto</button>
+    <button id="ir-precios" class="claro">Cambiar precios de muchos</button>
+  </div>
+  <div id="mandar" hidden></div>
   <p class="mensaje" id="lista-vacia" hidden></p>
   <ul id="productos"></ul>
+  <div id="perdidos" hidden>
+    <h2>Te pidieron y no había</h2>
+    <p class="mensaje error" id="perdidos-error" hidden></p>
+    <ul id="perdidos-lista"></ul>
+  </div>
 </section>
 <section class="pantalla" id="detalle" data-tab="lista" data-titulo="Stock" hidden>
   <button class="volver" id="detalle-volver">Volver</button>
@@ -33,6 +42,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var TODOS = 'Todos', PEDIR = 'Para pedir';
   var ajuste = crearCarga('api_ajustarStock'), falla = crearCarga('api_cambiarFallado'), pedido = crearCarga('api_marcarPedido');
+  var borrarPerdido = crearCarga('api_borrarPerdido'), perdidos = [];
   var rubro = TODOS, abierto = null;
 
   function pintar() {
@@ -48,11 +58,41 @@
       return rubro === TODOS || (rubro === PEDIR ? faltaPedir(p) || (p.pedido && p.stock <= p.minimo) : p.rubro === rubro);
     }), $('buscar').value);
     if (rubro === PEDIR) l.sort(function (a, b) { return a.pedido - b.pedido || (a.stock > 0) - (b.stock > 0); });
+    pintarMandar();
+    pintarPerdidos();
     $('productos').replaceChildren.apply($('productos'), l.map(rubro === PEDIR ? filaPedir : function (p) { return filaProducto(p, alAbrir); }));
     $('lista-vacia').hidden = !catalogo.listo || !!l.length;
     $('lista-vacia').textContent = !catalogo.productos.length ? 'Todavía no hay productos. Tocá «Agregar un producto».'
       : rubro === PEDIR && !$('buscar').value ? 'No hay nada para pedir.'
       : 'No encontré nada con eso. Probá con menos palabras.';
+  }
+
+  /** En «Para pedir»: un mensaje por proveedor, con lo que falta de cada uno. */
+  function pintarMandar() {
+    var faltan = rubro === PEDIR ? catalogo.productos.filter(faltaPedir) : [], por = {};
+    faltan.forEach(function (p) { (por[p.proveedor] = por[p.proveedor] || []).push(p); });
+    var nombres = Object.keys(por).sort();
+    $('mandar').hidden = !faltan.length;
+    $('mandar').replaceChildren.apply($('mandar'), nombres.map(function (n) {
+      var a = elem('a', { clase: 'boton secundario', texto: n ? 'Mandar a ' + n + ' por WhatsApp (' + por[n].length + ')'
+        : nombres.length > 1 ? 'Mandar los demás por WhatsApp (' + por[n].length + ')' : 'Mandar la lista por WhatsApp' });
+      a.href = enlaceWhatsApp(mensajeDeFaltantes(por[n]));
+      a.target = '_blank';
+      a.rel = 'noopener';
+      return a;
+    }));
+  }
+
+  function pintarPerdidos() {
+    $('perdidos').hidden = rubro !== PEDIR || !perdidos.length;
+    $('perdidos-lista').replaceChildren.apply($('perdidos-lista'), perdidos.map(function (x) {
+      var b = elem('button', { clase: 'claro corto', texto: 'Borrar' });
+      b.addEventListener('click', function () {
+        enviar(borrarPerdido, { detalle: x.detalle, nombre: x.detalle }, b, $('perdidos-error'));
+      });
+      return elem('li', {}, [elem('div', { clase: 'fila' }, [
+        elem('span', {}, [elem('b', { texto: x.detalle }), elem('small', { texto: cuantos(x.veces, 'vez', 'veces') })]), b])]);
+    }));
   }
 
   function alAbrir(p) { abrir(p.id); mostrar('detalle'); }
@@ -106,6 +146,8 @@
     abrirProducto(null, ARRANQUE.rubros.indexOf(rubro) === -1 ? '' : rubro);
   });
   $('buscar').addEventListener('input', pintarLista);
+  $('ir-precios').addEventListener('click', function () { cambiarPrecios(); });
+  document.addEventListener('inicio', function (ev) { perdidos = ev.detail.perdidos; pintarPerdidos(); });
   document.addEventListener('catalogo', pintar);
   document.addEventListener('guardado', function (ev) {
     if (ev.detail.fn === falla.fn) avisar('Guardado. El fallado quedó anotado en Inicio para reclamarlo.');

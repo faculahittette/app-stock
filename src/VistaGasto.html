@@ -1,12 +1,15 @@
 <section class="pantalla" id="gasto" data-tab="inicio" data-titulo="Sale plata" hidden>
   <button class="volver" id="gasto-volver">Volver</button>
   <h2 id="gasto-titulo"></h2>
+  <div class="cartel" id="g-corrigiendo" hidden></div>
   <ul id="g-conocidos"></ul>
   <button class="claro" id="g-otro">Otro gasto</button>
   <div id="g-form" hidden>
     <p id="g-ayuda"></p>
     <label id="g-detalle-campo">¿En qué?<input id="g-detalle" maxlength="80" autocomplete="off"></label>
     <label>¿Cuánto?<input id="g-monto" inputmode="decimal" autocomplete="off"></label>
+    <label class="marca" id="g-factura-campo"><input id="g-factura" type="checkbox"><span>Me dieron factura A</span></label>
+    <label id="g-iva-campo" hidden>¿Cuánto IVA dice la factura?<input id="g-iva" inputmode="decimal" autocomplete="off"></label>
     <label class="marca" id="g-repite-campo"><input id="g-repite" type="checkbox"><span>Se paga todos los meses</span></label>
     <p class="etiqueta">¿Cómo pagaste?</p>
     <div class="cobro" id="g-medios"></div>
@@ -26,10 +29,12 @@
     iva: { titulo: '¿Cuánto pagaste de IVA?', ayuda: 'El IVA ya se descuenta de la ganancia: acá solo baja la plata que hay.' }
   };
   var carga = crearCarga('api_anotarSalida'), baja = crearCarga('api_dejarDeRepetir');
+  var correccion = cartelDeCorreccion($('g-corrigiendo'), function () { volver('inicio'); });
   var tipo = 'gasto', conocidos = [], dia = selectorDeDia($('g-dias'), $('g-fecha-campo')), repetidas = crearGuardiaDeRepetidos();
 
   /** `datos`: { detalle, monto, repite, fecha } para llegar con el formulario lleno. */
   function abrir(queTipo, datos) {
+    correccion.terminar();
     tipo = queTipo;
     $('gasto-titulo').textContent = PANTALLAS[tipo].titulo;
     $('g-ayuda').textContent = PANTALLAS[tipo].ayuda;
@@ -46,9 +51,21 @@
     $('g-repite-campo').hidden = tipo !== 'gasto';
     $('g-repite').checked = !!d.repite;
     $('g-monto').value = d.monto ? String(d.monto).replace('.', ',') : '';
+    $('g-factura-campo').hidden = tipo !== 'gasto';
+    $('g-factura').checked = !!d.iva;
+    $('g-iva').value = d.iva ? String(d.iva).replace('.', ',') : '';
+    pintarIva();
     dia.poner(d.fecha || '');
     mostrarError($('gasto-error'), '');
   }
+
+  /** El IVA que corresponderia al 21%: se puede cambiar, porque algunos servicios tienen otra alicuota. */
+  function sugerirIva() {
+    var monto = numeroDe($('g-monto').value), alicuota = 1 / ARRANQUE.facturas.con_iva.costo;
+    $('g-iva').value = $('g-factura').checked && monto > 0 ? String(Math.round((monto - monto / alicuota) * 100) / 100).replace('.', ',') : '';
+  }
+
+  function pintarIva() { $('g-iva-campo').hidden = tipo !== 'gasto' || !$('g-factura').checked; }
 
   function formulario(datos) {
     $('g-conocidos').hidden = $('g-otro').hidden = true;
@@ -62,7 +79,7 @@
     $('g-conocidos').replaceChildren.apply($('g-conocidos'), conocidos.map(function (g) {
       var b = elem('button', { clase: 'fila' }, [elem('b', { texto: g.nombre }),
         elem('span', { clase: 'derecha' }, g.monto === '' ? [] : [elem('small', { texto: 'La última vez' }), elem('b', { texto: plata(g.monto) })])]);
-      b.addEventListener('click', function () { formulario({ detalle: g.nombre, monto: g.monto, repite: g.fijo }); });
+      b.addEventListener('click', function () { formulario({ detalle: g.nombre, monto: g.monto, iva: g.iva, repite: g.fijo }); });
       return elem('li', {}, [b]);
     }));
   }
@@ -72,8 +89,10 @@
     if (tipo === 'gasto' && !detalle) return mostrarError($('gasto-error'), 'Escribí en qué gastaste.');
     if (!(monto > 0)) return mostrarError($('gasto-error'), 'Escribí cuánto.');
     if (fecha === null) return mostrarError($('gasto-error'), 'Elegí qué día fue.');
-    var datos = { tipo: tipo, fecha: fecha, detalle: detalle, monto: monto, medio: medio, repite: $('g-repite').checked,
-      nombre: detalle || NOMBRE_DE_TIPO[tipo] };
+    var iva = tipo === 'gasto' && $('g-factura').checked ? numeroDe($('g-iva').value) : '';
+    if (iva !== '' && !(iva >= 0 && iva < monto)) return mostrarError($('gasto-error'), 'Revisá el IVA: tiene que ser menor que el monto.');
+    var datos = { tipo: tipo, fecha: fecha, detalle: detalle, monto: monto, medio: medio, repite: $('g-repite').checked, iva: iva,
+      corrige: correccion.ref(), nombre: detalle || NOMBRE_DE_TIPO[tipo] };
     if (repetidas.esRepetida(datos)) {
       return mostrarError($('gasto-error'), 'Recién cargaste uno igual. Si es otro, tocá ' + medio + ' de nuevo.');
     }
@@ -82,26 +101,36 @@
 
   function alGuardar(datos, r) {
     repetidas.guardada(datos);
+    correccion.terminar();
     volver('inicio');
-    avisar('Guardado: ' + datos.nombre + ', ' + plata(r.total) + '.',
-      { texto: 'Deshacer', alTocar: function () { anularCarga(r.op_id, datos.nombre); } });
+    avisar((datos.corrige ? 'Corregido: ' : 'Guardado: ') + datos.nombre + ', ' + plata(r.total) + '.',
+      datos.corrige ? null : { texto: 'Deshacer', alTocar: function () { anularCarga(r.op_id, datos.nombre); } });
   }
 
   ['gasto', 'retiro', 'iva'].forEach(function (t) {
     corregir[t] = function (m) {
       var g = conocidos.find(function (x) { return x.nombre === m.detalle; });
-      abrir(t, { detalle: m.detalle, monto: -m.monto, fecha: m.fecha, repite: !!g && g.fijo });
+      abrir(t, { detalle: m.detalle, monto: -m.monto, iva: m.iva, fecha: m.fecha, repite: !!g && g.fijo });
+      correccion.empezar(m);
     };
   });
 
   /** «Sí, lo mismo» de un gasto de todos los meses: un solo toque. */
   window.pagarFijo = function (f, boton, error) {
-    enviar(carga, { tipo: 'gasto', fecha: '', detalle: f.nombre, monto: f.monto, medio: f.medio, repite: true, nombre: f.nombre }, boton, error);
+    enviar(carga, { tipo: 'gasto', fecha: '', detalle: f.nombre, monto: f.monto, medio: f.medio, iva: f.iva, repite: true, nombre: f.nombre }, boton, error);
   };
   window.dejarDeRepetir = function (nombre, boton, error) { enviar(baja, { nombre: nombre }, boton, error); };
   window.anotarSalida = abrir;
 
   botonesDeMedios($('g-medios'), guardar);
+  $('g-factura').addEventListener('change', function () { sugerirIva(); pintarIva(); });
+  $('g-monto').addEventListener('input', sugerirIva);
+  // Escribir a mano el nombre de un gasto de todos los meses no lo tiene que sacar de la lista.
+  $('g-detalle').addEventListener('input', function () {
+    var nombre = normalizar($('g-detalle').value.trim());
+    var g = conocidos.find(function (x) { return normalizar(x.nombre) === nombre; });
+    if (g) $('g-repite').checked = g.fijo;
+  });
   $('g-otro').addEventListener('click', function () { formulario({}); });
   $('gasto-volver').addEventListener('click', function () { volver('inicio'); });
   document.addEventListener('inicio', function (ev) { conocidos = ev.detail.gastos; pintarConocidos(); });

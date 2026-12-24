@@ -19,8 +19,11 @@ function api_ajustarStock(datos) {
         const f = buscarProducto_(filas_(HOJAS.PRODUCTOS), id), p = f.fila;
         const hay = stockPorProducto_()[id] || 0;
         return {
-          pedidos: (d.motivo === 'conteo' && cantidad > hay && p.pedido ? pedidosActualizar_(HOJAS.PRODUCTOS, f.n, { pedido: '' }) : []).concat(pedidosStock_({ op_id: d.op_id, fecha: fecha, producto_id: id,
-            cantidad: AJUSTES[d.motivo](hay, cantidad), motivo: d.motivo, costo: p.costo, usuario: usuario.mail })),
+          pedidos: (d.motivo === 'conteo' && cantidad > hay && p.pedido ? pedidosActualizar_(HOJAS.PRODUCTOS, f.n, { pedido: '' }) : [])
+            .concat(pedidosStock_({ op_id: d.op_id, fecha: fecha, producto_id: id, cantidad: AJUSTES[d.motivo](hay, cantidad),
+              motivo: d.motivo, costo: p.costo, usuario: usuario.mail }))
+            .concat(d.motivo === 'rotura' ? pedidoAgregar_(HOJAS.LIBRO, [renglonDeLibro_(
+              { op_id: d.op_id, fecha: fecha, usuario: usuario.mail }, 'rotura', detalleDe_([{ cantidad: cantidad, detalle: p.nombre }]), 0)]) : []),
           resultado: { id: id }
         };
       });

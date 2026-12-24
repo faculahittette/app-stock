@@ -1,10 +1,10 @@
 <script>
 /*
  * Una carga ya guardada, igual en Inicio y en Plata: se ve, se anula y se corrige.
- * Corregir es anular y volver a llenar el formulario: cada pantalla registra en
- * `corregir` como se llena el suyo.
+ * Corregir solo llena el formulario; al guardar, el servidor reemplaza la anterior en
+ * un solo paso. Cada pantalla registra en `corregir` como se llena el suyo.
  */
-var NOMBRE_DE_TIPO = { venta: 'Venta', compra: 'Compra', gasto: 'Gasto', retiro: 'Retiro', iva: 'IVA', caja: 'Caja', falla: 'Cambio por falla' };
+var NOMBRE_DE_TIPO = { venta: 'Venta', compra: 'Compra', gasto: 'Gasto', retiro: 'Retiro', iva: 'IVA', caja: 'Caja', falla: 'Cambio por falla', rotura: 'Rotura' };
 var corregir = {};
 var anulacion = crearCarga('api_anular');
 
@@ -17,19 +17,22 @@ function filaMovimiento(m, error) {
   var importe = m.tipo === 'falla' ? 'Sin cobrar' : m.monto === undefined ? '' : m.tipo === 'venta' ? plata(m.monto) : conSigno(m.monto);
   var derecha = [elem('b', { texto: importe })];
 
-  function boton(texto, pregunta, datos) {
-    var b = elem('button', { clase: 'anular', texto: texto });
-    conConfirmacion(b, pregunta, function () {
-      enviar(anulacion, Object.assign({ ref: m.op_id, nombre: texto + ' ' + m.detalle }, datos), b, error);
-    });
-    return b;
-  }
-
   if (m.cerrada) derecha.push(elem('small', { texto: m.cerrada === 'anulacion' ? 'Anulada' : 'Resuelto' }));
   else {
-    var botones = [boton('Anular', '¿Anular?')];
+    var botones = [];
     // El importe no viaja a quien no ve costos: tampoco lo que hace falta para corregir.
-    if (corregir[m.tipo] && m.monto !== undefined) botones.unshift(boton('Corregir', '¿Corregir?', { corregir: m }));
+    if (corregir[m.tipo] && m.monto !== undefined) {
+      var cambiar = elem('button', { clase: 'anular', texto: 'Corregir' });
+      cambiar.addEventListener('click', function () { corregir[m.tipo](m); });
+      botones.push(cambiar);
+    }
+    if (!m.fija) {
+      var anular = elem('button', { clase: 'anular', texto: 'Anular' });
+      conConfirmacion(anular, '¿Anular?', function () {
+        enviar(anulacion, { ref: m.op_id, nombre: 'Anular ' + m.detalle }, anular, error);
+      });
+      botones.push(anular);
+    }
     derecha.push(elem('span', { clase: 'acciones' }, botones));
   }
   return elem('li', {}, [elem('div', { clase: 'fila' + (m.cerrada === 'anulacion' ? ' anulada' : '') }, [
@@ -45,10 +48,28 @@ function anularCarga(op_id, nombre) {
 }
 
 document.addEventListener('guardado', function (ev) {
-  if (ev.detail.fn !== anulacion.fn) return;
-  var m = ev.detail.datos.corregir;
-  if (!m) { avisar('Anulado. Quedó todo como estaba.'); return; }
-  corregir[m.tipo](m);
-  avisar('Anulé la anterior. Cambiá lo que haga falta y guardala de nuevo.');
+  if (ev.detail.fn === anulacion.fn) avisar('Anulado. Quedó todo como estaba.');
 });
+
+/**
+ * «Estás corrigiendo…», en el formulario que se esta usando para eso. `alDejar`
+ * corre si la persona se arrepiente. ref() -> op_id de la carga que se reemplaza, o ''.
+ */
+function cartelDeCorreccion(caja, alDejar) {
+  var ref = '';
+  function terminar() { ref = ''; caja.hidden = true; }
+  return {
+    ref: function () { return ref; },
+    terminar: terminar,
+    empezar: function (m) {
+      ref = m.op_id;
+      var dejar = elem('button', { clase: 'claro', texto: 'Dejar como estaba' });
+      dejar.type = 'button';
+      dejar.addEventListener('click', function () { terminar(); alDejar(); });
+      caja.replaceChildren(elem('p', { texto: 'Estás corrigiendo «' + m.detalle + '», de ' + nombreDeDia(m.fecha) +
+        '. La de antes no cambia hasta que guardes.' }), elem('div', { clase: 'botones' }, [dejar]));
+      caja.hidden = false;
+    }
+  };
+}
 </script>

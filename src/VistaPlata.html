@@ -58,7 +58,7 @@
       dato('Diferencia', conSigno(datos.entro - datos.salio)),
       dato((datos.ganancia < 0 ? 'Perdiste' : 'Ganaste') + ', sin IVA', plata(Math.abs(datos.ganancia))));
     $('p-sin-dato').hidden = !datos.sinDato;
-    $('p-sin-dato').textContent = 'Sin contar ' + cuantos(datos.sinDato, 'venta', 'ventas') + ' de productos sin costo cargado.';
+    $('p-sin-dato').textContent = 'Sin contar ' + cuantos(datos.sinDato, 'venta o rotura', 'ventas o roturas') + ' de productos sin costo cargado.';
     $('caja-texto').textContent = datos.contada ? 'En la caja tendría que haber ' + conSigno(datos.caja) + ' en efectivo.'
       : 'Todavía no contaste la caja. La primera vez queda como plata inicial.';
     $('p-fijos').hidden = !datos.fijos.length;
@@ -88,7 +88,9 @@
   }
 
   function cambiarDeMes(paso) {
-    periodo = datos.meses[datos.meses.indexOf(periodo || datos.periodo) + paso];
+    // Con dos toques rapidos `datos` todavia es el mes anterior: no pasarse de la lista.
+    var i = datos.meses.indexOf(periodo || datos.periodo) + paso;
+    periodo = datos.meses[Math.max(0, Math.min(datos.meses.length - 1, i))];
     dias = DIAS_VISIBLES;
     traer();
   }

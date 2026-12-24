@@ -12,24 +12,44 @@ function api_vender(datos) {
     const d = datos || {}, fecha = diaDeCarga_(d.fecha), items = itemsDeVenta_(d.items);
     revisarMedio_(d.medio, 'Elegí cómo te pagaron.');
     const total = centavos_(items.reduce(function(s, i) { return s + i.cantidad * i.precio; }, 0));
+    const presupuesto = String(d.presupuesto || ''), corrige = String(d.corrige || '');
     return registrarOperacion_(
-      { op_id: d.op_id, tipo: 'venta', fecha: fecha, usuario: usuario, datos: { fecha: d.fecha || '', medio: d.medio, items: items } },
-      function() { return armarVenta_({ op_id: d.op_id, fecha: fecha, medio: d.medio, total: total, usuario: usuario.mail }, items); });
+      { op_id: d.op_id, tipo: 'venta', fecha: fecha, usuario: usuario,
+        datos: { fecha: d.fecha || '', medio: d.medio, items: items, presupuesto: presupuesto, corrige: corrige } },
+      function() {
+        const anulada = correccion_(d, ['venta'], usuario);
+        const venta = armarVenta_({ op_id: d.op_id, fecha: fecha, medio: d.medio, total: total, usuario: usuario.mail,
+          presupuesto: presupuesto }, items, estadoTras_(anulada), costosDe_(corrige));
+        if (anulada) venta.pedidos = anulada.pedidos.concat(venta.pedidos);
+        if (presupuesto) venta.pedidos = venta.pedidos.concat(pedidosPresupuestoVendido_(presupuesto, d.op_id, corrige));
+        return venta;
+      });
   });
 }
 
-function armarVenta_(venta, items) {
-  const productos = filas_(HOJAS.PRODUCTOS), stock = stockPorProducto_();
+/** { producto_id: costo } de una venta: al corregirla, cada producto conserva el costo de ese momento. */
+function costosDe_(op_id) {
+  const costos = {};
+  if (op_id) {
+    leer_(HOJAS.ITEMS).filter(function(i) { return i.op_id === op_id && i.producto_id && i.cantidad > 0; })
+      .forEach(function(i) { costos[i.producto_id] = i.costo; });
+  }
+  return costos;
+}
+
+function armarVenta_(venta, items, estado, costos) {
+  const productos = estado.filas, stock = estado.stock;
   const renglones = [], movimientos = [], cambios = {}, avisos = { faltan: [], pedir: [] };
   items.forEach(function(i) {
     const f = i.producto_id ? buscarProducto_(productos, i.producto_id) : null, p = f && f.fila;
+    const costo = !p ? (i.servicio ? 0 : '') : Object.prototype.hasOwnProperty.call(costos, p.id) ? costos[p.id] : p.costo;
     renglones.push({
       op_id: venta.op_id, fecha: venta.fecha, producto_id: i.producto_id || '', detalle: p ? p.nombre : i.detalle,
-      cantidad: i.cantidad, precio: i.precio, costo: p ? p.costo : (i.servicio ? 0 : ''), iva: IVA_GENERAL
+      cantidad: i.cantidad, precio: i.precio, costo: costo, iva: IVA_GENERAL
     });
     if (!p) return;
     movimientos.push({ op_id: venta.op_id, fecha: venta.fecha, producto_id: p.id, cantidad: -i.cantidad, motivo: 'venta',
-      costo: p.costo, usuario: venta.usuario });
+      costo: costo, usuario: venta.usuario });
     const habia = stock[p.id] || 0, queda = habia - i.cantidad;
     stock[p.id] = queda;
     if (queda < 0) avisos.faltan.push(p.nombre);
@@ -38,7 +58,7 @@ function armarVenta_(venta, items) {
   });
   return {
     pedidos: [
-      pedidoAgregar_(HOJAS.LIBRO, [renglonDeLibro_(venta, 'venta', detalleDe_(renglones), venta.total)]),
+      pedidoAgregar_(HOJAS.LIBRO, [renglonDeLibro_(venta, 'venta', detalleDe_(renglones), venta.total, venta.presupuesto)]),
       pedidoAgregar_(HOJAS.ITEMS, renglones)
     ].concat(movimientos.length ? pedidoAgregar_(HOJAS.STOCK_MOV, movimientos) : [],
       ...Object.keys(cambios).map(function(n) { return pedidosActualizar_(HOJAS.PRODUCTOS, Number(n), { precio: cambios[n] }); })),

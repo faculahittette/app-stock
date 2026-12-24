@@ -25,7 +25,13 @@ Las del negocio y su explicación están en `PLAN.md`. Acá, las técnicas y los
 | 24/12/2026 | La primera venta de un producto sin precio le pone el precio cobrado | Un dato menos para cargar |
 | 24/12/2026 | El nombre del producto incluye el auto; "otros autos" es opcional | Al probarla, Facundo lo escribió así |
 | 24/12/2026 | El respaldo semanal lo dispara la app al abrirse y copia hoja por hoja, sin activador ni `Spreadsheet.copy` | `copy` duplica también el proyecto de Apps Script; por eso hay 9 proyectos de la app de finanzas. La copia queda en el Drive de quien abrió la app |
-| 24/12/2026 | Corregir es anular y volver a llenar el formulario | Reusa la anulación y la carga: no hay un camino aparte para editar el stock y la plata |
+| 24/12/2026 | Corregir es una sola operación (`corrige`): anula la anterior y guarda la nueva | No se pierde la carga si se cierra la app en el medio, y los productos conservan el costo de ese momento |
+| 24/12/2026 | Anular una compra con otras posteriores saca solo su aporte al costo promedio | Restaurar la foto anterior dejaba el costo mal |
+| 24/12/2026 | Solo se anula el último conteo de caja | Los conteos se calculan sobre el anterior |
+| 24/12/2026 | La rotura queda en el libro con monto 0 | Se puede ver y anular como cualquier carga |
+| 24/12/2026 | Gasto con factura A: se guarda el importe de IVA, sugerido al 21% y editable | Algunos servicios tienen otra alícuota |
+| 24/12/2026 | El proveedor es un dato del producto; lo completa la compra | Arma la lista de faltantes por proveedor y el cambio de precios sin otra hoja |
+| 24/12/2026 | Presupuestos y faltantes salen por un enlace `wa.me`, con la persona eligiendo el contacto | Gratis y sin conectar cuentas (decisión de Facundo) |
 | 24/12/2026 | La compra guarda cómo estaba la ficha (`compras.antes`) | Anularla devuelve costo, precio y «Ya lo pedí», salvo lo que haya cambiado después |
 | 24/12/2026 | Tres tipos de factura en la compra: sin IVA, con IVA y sin factura | Sin factura A el IVA no se recupera y es parte del costo |
 | 24/12/2026 | Proveedores y gastos habituales salen de lo ya cargado, sin hoja propia | Nada que mantener; solo los gastos de todos los meses se anotan en `gastos_fijos` |

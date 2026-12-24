@@ -8,7 +8,10 @@ const GASTOS_HABITUALES = ['Luz', 'Alquiler', 'Flete', 'Insumos para mangueras',
 
 const EFECTIVO = 'Efectivo';
 
-/** datos: { op_id, fecha ('' = hoy), tipo, detalle, monto, medio, repite: se paga todos los meses }. */
+/**
+ * datos: { op_id, fecha ('' = hoy), tipo, detalle, monto, medio, repite: se paga todos los meses,
+ *   iva: el que dice la factura A de un gasto ('' = sin factura A), corrige }.
+ */
 function api_anotarSalida(datos) {
   return api_('api_anotarSalida', PERMISOS.TODOS, function(usuario) {
     const d = datos || {}, fecha = diaDeCarga_(d.fecha), repite = d.tipo === 'gasto' && d.repite === true;
@@ -18,14 +21,18 @@ function api_anotarSalida(datos) {
     if (!detalle) throw errorDeUso_('Escribí en qué gastaste.');
     if (!monto) throw errorDeUso_('Escribí el monto.');
     revisarMedio_(d.medio, 'Elegí cómo pagaste.');
+    const iva = d.tipo === 'gasto' ? numero_(d.iva, 'el IVA', { max: monto }) : '';
+    const corrige = String(d.corrige || '');
     return registrarOperacion_(
       { op_id: d.op_id, tipo: d.tipo, fecha: fecha, usuario: usuario,
-        datos: { fecha: d.fecha || '', detalle: detalle, monto: monto, medio: d.medio, repite: repite } },
+        datos: { fecha: d.fecha || '', detalle: detalle, monto: monto, medio: d.medio, repite: repite, iva: iva, corrige: corrige } },
       function() {
-        const op = { op_id: d.op_id, fecha: fecha, medio: d.medio, usuario: usuario.mail };
+        const anulada = correccion_(d, [d.tipo], usuario);
+        const op = { op_id: d.op_id, fecha: fecha, medio: d.medio, usuario: usuario.mail, iva: iva };
         return {
-          pedidos: [pedidoAgregar_(HOJAS.LIBRO, [renglonDeLibro_(op, d.tipo, detalle, -monto)])]
-            .concat(repite ? pedidosFijo_(detalle, true) : []),
+          pedidos: (anulada ? anulada.pedidos : [])
+            .concat([pedidoAgregar_(HOJAS.LIBRO, [renglonDeLibro_(op, d.tipo, detalle, -monto)])],
+              d.tipo === 'gasto' ? pedidosFijo_(detalle, repite, d.op_id) : []),
           resultado: { op_id: d.op_id, total: monto }
         };
       });
@@ -37,15 +44,22 @@ function api_dejarDeRepetir(datos) {
     const d = datos || {}, nombre = String(d.nombre || '');
     return registrarOperacion_(
       { op_id: d.op_id, tipo: 'fijo_baja', fecha: hoy_(), usuario: usuario, datos: { nombre: nombre } },
-      function() { return { pedidos: pedidosFijo_(nombre, false), resultado: { nombre: nombre } }; });
+      function() { return { pedidos: pedidosFijo_(nombre, false, d.op_id), resultado: { nombre: nombre } }; });
   });
 }
 
-/** Pedidos para que `nombre` se pregunte, o no, todos los meses. */
-function pedidosFijo_(nombre, activo) {
+/** Pedidos para que `nombre` se pregunte, o no, todos los meses. `op_id`: la carga que lo pide. */
+function pedidosFijo_(nombre, activo, op_id) {
   const f = filas_(HOJAS.GASTOS_FIJOS).filter(function(x) { return clave_(x.fila.nombre) === clave_(nombre); })[0];
-  if (f) return pedidosActualizar_(HOJAS.GASTOS_FIJOS, f.n, { activo: activo });
-  return activo ? [pedidoAgregar_(HOJAS.GASTOS_FIJOS, [{ nombre: nombre, activo: true }])] : [];
+  if (!f) return activo ? [pedidoAgregar_(HOJAS.GASTOS_FIJOS, [{ nombre: nombre, activo: true, op_id: op_id }])] : [];
+  if (f.fila.activo === activo) return [];
+  return pedidosActualizar_(HOJAS.GASTOS_FIJOS, f.n, { activo: activo, op_id: op_id });
+}
+
+/** Si la carga que se anula fue la que lo activo, deja de preguntarse. */
+function pedidosFijoAnulado_(ref) {
+  return [].concat.apply([], filas_(HOJAS.GASTOS_FIJOS).filter(function(f) { return f.fila.op_id === ref && f.fila.activo === true; })
+    .map(function(f) { return pedidosActualizar_(HOJAS.GASTOS_FIJOS, f.n, { activo: false }); }));
 }
 
 /**
@@ -56,14 +70,14 @@ function gastosConocidos_(libro, fijos) {
   const gastos = {};
   const anotar = function(nombre, datos) {
     const k = clave_(nombre);
-    gastos[k] = Object.assign(gastos[k] || { nombre: nombre, monto: '', medio: EFECTIVO, fecha: '', fijo: false }, datos);
+    gastos[k] = Object.assign(gastos[k] || { nombre: nombre, monto: '', medio: EFECTIVO, iva: '', fecha: '', fijo: false }, datos);
   };
   GASTOS_HABITUALES.forEach(function(n) { anotar(n, {}); });
   fijos.forEach(function(f) { anotar(f.nombre, { fijo: f.activo === true }); });
   libro.filter(function(l) { return l.tipo === 'gasto'; }).forEach(function(l) {
     const previo = gastos[clave_(l.detalle)];
     if (previo && previo.fecha > l.fecha) return;
-    anotar(l.detalle, { monto: -l.monto, medio: l.medio, fecha: l.fecha });
+    anotar(l.detalle, { monto: -l.monto, medio: l.medio, iva: l.iva, fecha: l.fecha });
   });
   return Object.keys(gastos).map(function(k) { return gastos[k]; });
 }
@@ -71,7 +85,7 @@ function gastosConocidos_(libro, fijos) {
 /** Los de todos los meses que todavia no se pagaron en `periodo`. Pura. */
 function fijosPendientes_(gastos, periodo) {
   return gastos.filter(function(g) { return g.fijo && g.monto !== '' && g.fecha.slice(0, 7) < periodo; })
-    .map(function(g) { return { nombre: g.nombre, monto: g.monto, medio: g.medio }; });
+    .map(function(g) { return { nombre: g.nombre, monto: g.monto, medio: g.medio, iva: g.iva }; });
 }
 
 /** Efectivo que deberia haber en la caja segun todo lo cargado. */

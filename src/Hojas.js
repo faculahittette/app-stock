@@ -19,7 +19,7 @@ const HOJAS = {
   // 1002 fue la hoja de prueba de la etapa 1: no reusar ese id.
   PRODUCTOS: {
     id: 1003, nombre: 'productos',
-    columnas: ['id', 'rubro', 'nombre', 'autos', 'codigo', 'marca', 'costo', 'precio', 'minimo', 'activo', 'pedido', 'ultimo_costo']
+    columnas: ['id', 'rubro', 'nombre', 'autos', 'codigo', 'marca', 'costo', 'precio', 'minimo', 'activo', 'pedido', 'ultimo_costo', 'proveedor']
   },
   // El stock de un producto es la suma de `cantidad`: no se guarda en otro lado.
   STOCK_MOV: {
@@ -27,10 +27,10 @@ const HOJAS = {
     columnas: ['op_id', 'fecha', 'producto_id', 'cantidad', 'motivo', 'costo', 'usuario']
   },
   // Una fila por hecho del negocio. `monto` es lo que entro (+) o salio (-) de plata, con IVA.
-  // `ref` apunta a la operacion que esta fila anula o resuelve.
+  // `ref` apunta a la operacion que esta fila anula o resuelve. `iva`: el de un gasto con factura A.
   LIBRO: {
     id: 1005, nombre: 'libro',
-    columnas: ['op_id', 'fecha', 'creado', 'tipo', 'detalle', 'medio', 'monto', 'ref', 'usuario']
+    columnas: ['op_id', 'fecha', 'creado', 'tipo', 'detalle', 'medio', 'monto', 'ref', 'usuario', 'iva']
   },
   // Renglones de cada venta. Precio con IVA; costo sin IVA, el de ese momento ('' = no se sabe).
   ITEMS: {
@@ -46,7 +46,17 @@ const HOJAS = {
   // Gastos que se pagan todos los meses: la app pregunta por los que faltan.
   GASTOS_FIJOS: {
     id: 1008, nombre: 'gastos_fijos',
-    columnas: ['nombre', 'activo']
+    columnas: ['nombre', 'activo', 'op_id']      // op_id: la carga que lo activo
+  },
+  // «Me pidieron y no habia»: las ventas que se pierden.
+  PERDIDOS: {
+    id: 1009, nombre: 'no_habia',
+    columnas: ['op_id', 'fecha', 'detalle', 'usuario', 'activo']
+  },
+  // `items`: los renglones en JSON. `venta`: el op_id de la venta si se concreto.
+  PRESUPUESTOS: {
+    id: 1010, nombre: 'presupuestos',
+    columnas: ['op_id', 'fecha', 'items', 'total', 'venta', 'borrado', 'usuario']
   }
 };
 

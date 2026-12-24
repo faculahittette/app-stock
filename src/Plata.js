@@ -7,18 +7,20 @@
 function api_plata(datos) {
   return api_('api_plata', PERMISOS.VEN_COSTOS, function(usuario) {
     const actual = periodoDe_(hoy_()), periodo = String((datos || {}).periodo || actual);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(periodo)) throw errorDeUso_('Ese mes no existe.');
     const libro = leer_(HOJAS.LIBRO), cerradas = cerradas_(libro), visibles = visibles_(libro);
     const delMes = visibles.filter(function(l) { return l.fecha.slice(0, 7) === periodo; });
     const meses = [actual].concat(visibles.map(function(l) { return l.fecha.slice(0, 7); }))
       .filter(function(m, i, todos) { return todos.indexOf(m) === i; }).sort().reverse();
     const vigentes = vigentes_(libro);
     const totales = entradasYSalidas_(vigentes.filter(function(l) { return l.fecha.slice(0, 7) === periodo; }));
-    const resultado = gananciaDe_(periodo, libro, vigentes);
+    const items = leer_(HOJAS.ITEMS);
+    const resultado = gananciaDe_(periodo, libro, items, leer_(HOJAS.STOCK_MOV));
     return {
       periodo: periodo, meses: meses, entro: totales.entro, salio: totales.salio,
       ganancia: resultado.ganancia, sinDato: resultado.sinDato, caja: efectivoEsperado_(libro),
       contada: vigentes.some(function(l) { return l.tipo === 'caja'; }),
-      movimientos: movimientos_(usuario, delMes.slice().reverse(), cerradas)
+      movimientos: movimientos_(usuario, delMes.slice().reverse(), cerradas, items, leer_(HOJAS.COMPRAS))
         .sort(function(a, b) { return b.fecha.localeCompare(a.fecha); }),
       fijos: leer_(HOJAS.GASTOS_FIJOS).filter(function(f) { return f.activo === true; }).map(function(f) { return f.nombre; })
     };
@@ -34,27 +36,25 @@ function entradasYSalidas_(vigentes) {
   return { entro: centavos_(entro), salio: centavos_(salio) };
 }
 
-/** { ganancia, sinDato: ventas que no se pudieron contar por no saber el costo }. */
-function gananciaDe_(periodo, libro, vigentes) {
+/** { ganancia, sinDato: ventas y perdidas que no se pudieron contar por no saber el costo }. Pura. */
+function gananciaDe_(periodo, libro, items, stockMov) {
   const delMes = function(f) { return f.fecha.slice(0, 7) === periodo; };
+  const cerradas = cerradas_(libro), vigentes = vigentes_(libro).filter(delMes);
   let ganancia = 0;
   const sinDato = {};
   // Las anulaciones estan como renglones contrarios: sumar todo alcanza.
-  leer_(HOJAS.ITEMS).filter(delMes).forEach(function(i) {
-    if (i.costo === '') { if (i.cantidad > 0) sinDato[i.op_id] = true; return; }
+  items.filter(delMes).forEach(function(i) {
+    if (i.costo === '') { if (i.cantidad > 0 && cerradas[i.op_id] !== 'anulacion') sinDato[i.op_id] = true; return; }
     ganancia += i.cantidad * (i.precio / (1 + i.iva / 100) - i.costo);
   });
-  const stockMov = leer_(HOJAS.STOCK_MOV);
-  stockMov.filter(delMes).forEach(function(m) {
-    if (m.motivo === 'rotura') ganancia += m.cantidad * Number(m.costo);
+  const perder = function(m) {
+    if (m.costo === '') sinDato[m.op_id] = true; else ganancia += m.cantidad * m.costo;
+  };
+  stockMov.filter(function(m) { return delMes(m) && m.motivo === 'rotura' && cerradas[m.op_id] !== 'anulacion'; }).forEach(perder);
+  vigentes.forEach(function(l) {
+    // Con factura A el IVA se descuenta despues: el gasto es sin el.
+    if (l.tipo === 'gasto') ganancia += l.monto + Number(l.iva);
+    if (l.tipo === 'falla_perdida') stockMov.filter(function(m) { return m.op_id === l.ref; }).forEach(perder);
   });
-  vigentes.filter(delMes).forEach(function(l) {
-    if (l.tipo === 'gasto') ganancia += l.monto;
-    if (l.tipo !== 'falla_perdida') return;
-    stockMov.filter(function(m) { return m.op_id === l.ref; })
-      .forEach(function(m) { ganancia += m.cantidad * Number(m.costo); });
-  });
-  const vivas = vigentes.map(function(l) { return l.op_id; });
-  return { ganancia: centavos_(ganancia),
-    sinDato: Object.keys(sinDato).filter(function(id) { return vivas.indexOf(id) !== -1; }).length };
+  return { ganancia: centavos_(ganancia), sinDato: Object.keys(sinDato).length };
 }

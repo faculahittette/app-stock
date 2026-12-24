@@ -44,6 +44,8 @@ test('superficie: si se le ocultan los costos al empleado, ninguna api_* se los 
   const venta = { medio: 'Efectivo', items: [{ producto_id: 'producto-1', cantidad: 1, precio: 5 }] };
   app.gas.api_vender({ ...venta, op_id: 'venta-del-dueno' });
   app.gas.api_cambiarFallado({ op_id: 'falla-del-dueno', producto_id: 'producto-1' });
+  app.gas.api_presupuestar({ op_id: 'presupuesto-1', items: venta.items });
+  app.gas.api_guardarProducto({ ...alta, op_id: 'precio-inicial', id: 'producto-1', precio: 5 });
   app.comoUsuario('hijo@test.com');
   const pedidos = {
     api_vender: venta, api_anular: { ref: 'venta-del-dueno' }, api_cambiarFallado: { producto_id: 'producto-1' },
@@ -51,7 +53,9 @@ test('superficie: si se le ocultan los costos al empleado, ninguna api_* se los 
     api_guardarProducto: { ...alta, id: 'producto-1' }, api_ajustarStock: { producto_id: 'producto-1', motivo: 'conteo', cantidad: 9 },
     api_comprar: { medio: 'Efectivo', factura: 'con_iva', items: [{ producto_id: 'producto-1', cantidad: 1, importe: 7 }] },
     api_anotarSalida: { tipo: 'gasto', detalle: 'Luz', monto: 5, medio: 'Efectivo' }, api_dejarDeRepetir: { nombre: 'Luz' },
-    api_contarCaja: { contado: 100 } };
+    api_contarCaja: { contado: 100 }, api_anotarPerdido: { detalle: 'x' }, api_borrarPerdido: { detalle: 'x' },
+    api_presupuestar: { items: venta.items }, api_borrarPresupuesto: { ref: 'presupuesto-1' },
+    api_cambiarPrecios: { cambios: [{ producto_id: 'producto-1', antes: 5, precio: 6 }] } };
   const permitidas = [];
   for (const n of publicas().filter((x) => x.startsWith('api_'))) {
     const r = app.gas[n]({ op_id: 'hijo-' + n.slice(4, 12), ...pedidos[n] });

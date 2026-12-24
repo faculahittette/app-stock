@@ -68,8 +68,11 @@ const AUTOPRUEBAS = [
     hecho(api_guardarProducto(datos));
     hecho(api_ajustarStock({ op_id: Utilities.getUuid(), producto_id: id, motivo: 'conteo', cantidad: 5 }));
     comprobar_(stock() === 5, 'contar dio ' + stock());
-    hecho(api_ajustarStock({ op_id: Utilities.getUuid(), producto_id: id, motivo: 'rotura', cantidad: 1 }));
+    const rotura = Utilities.getUuid();
+    hecho(api_ajustarStock({ op_id: rotura, producto_id: id, motivo: 'rotura', cantidad: 1 }));
     comprobar_(stock() === 4, 'la rotura dio ' + stock());
+    hecho(api_anular({ op_id: Utilities.getUuid(), ref: rotura }));
+    comprobar_(stock() === 5, 'anular la rotura dio ' + stock());
     hecho(api_guardarProducto(Object.assign({}, datos, { op_id: Utilities.getUuid(), id: id, activo: false })));
     const p = leer_(HOJAS.PRODUCTOS).filter(function(x) { return x.id === id; })[0];
     comprobar_(p.activo === false && p.precio === 1000.5, 'no se actualizo la fila');
@@ -101,6 +104,24 @@ const AUTOPRUEBAS = [
     comprobar_(stockPorProducto_()[id] === 2 && ficha().costo === 200, 'la compra dio costo ' + ficha().costo);
     hecho(api_anular({ op_id: Utilities.getUuid(), ref: compra }));
     comprobar_(stockPorProducto_()[id] === 1 && ficha().costo === 100, 'anular no dejo todo como estaba');
+    hecho(api_guardarProducto(Object.assign({}, datos, { op_id: Utilities.getUuid(), id: id, activo: false })));
+  } },
+  { nombre: 'Un presupuesto se vende una sola vez, y los precios se cambian de a muchos', fn: function() {
+    const id = Utilities.getUuid(), presupuesto = Utilities.getUuid(), venta = Utilities.getUuid();
+    const hecho = function(r) { comprobar_(r.ok, r.error); };
+    const datos = { op_id: id, rubro: RUBROS[0], nombre: 'Autoprueba ' + id.slice(0, 8), stock: 1, precio: 1000 };
+    const items = [{ producto_id: id, cantidad: 1, precio: 1000 }];
+    hecho(api_guardarProducto(datos));
+    hecho(api_presupuestar({ op_id: presupuesto, items: items }));
+    comprobar_(stockPorProducto_()[id] === 1, 'el presupuesto movio el stock');
+    hecho(api_vender({ op_id: venta, medio: MEDIOS[0], items: items, presupuesto: presupuesto }));
+    comprobar_(!api_vender({ op_id: Utilities.getUuid(), medio: MEDIOS[0], items: items, presupuesto: presupuesto }).ok,
+      'se vendio dos veces');
+    hecho(api_anular({ op_id: Utilities.getUuid(), ref: venta }));
+    hecho(api_borrarPresupuesto({ op_id: Utilities.getUuid(), ref: presupuesto }));
+    hecho(api_cambiarPrecios({ op_id: Utilities.getUuid(), cambios: [{ producto_id: id, antes: 1000, precio: 1500 }] }));
+    const p = leer_(HOJAS.PRODUCTOS).filter(function(x) { return x.id === id; })[0];
+    comprobar_(p.precio === 1500, 'el precio quedo en ' + p.precio);
     hecho(api_guardarProducto(Object.assign({}, datos, { op_id: Utilities.getUuid(), id: id, activo: false })));
   } }
 ];

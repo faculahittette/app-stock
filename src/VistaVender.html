@@ -1,10 +1,12 @@
 <section class="pantalla" id="vender" data-tab="vender" data-titulo="¿Qué vendiste?" hidden>
+  <div class="cartel" id="v-corrigiendo" hidden></div>
   <div class="carga" id="venta">
     <div>
       <input id="v-buscar" type="search" autocomplete="off" aria-label="Buscar para vender" placeholder="Ej.: radiador gol 2012">
       <div class="opciones">
         <button id="v-manguera">Arreglo de manguera</button>
         <button id="v-otro">No está en la lista</button>
+        <button id="v-no-habia">Me pidieron y no había</button>
       </div>
       <form id="otro" class="tarjeta" hidden>
         <label>¿Qué es?<input id="otro-detalle" maxlength="80" autocomplete="off"></label>
@@ -12,8 +14,14 @@
         <p class="mensaje error" id="otro-error" hidden></p>
         <button class="secundario">Agregar a la venta</button>
       </form>
+      <form id="perdido" class="tarjeta" hidden>
+        <label>¿Qué te pidieron?<input id="perdido-detalle" maxlength="80" autocomplete="off"></label>
+        <p class="mensaje error" id="perdido-error" hidden></p>
+        <button class="secundario" id="perdido-guardar">Anotar</button>
+      </form>
     </div>
     <div class="carro" id="carro" hidden>
+      <p class="mensaje" id="de-presupuesto" hidden>Es el presupuesto que armaste. Tocá cómo te pagaron.</p>
       <div id="renglones"></div>
       <div class="total"><span>Total</span><b id="total"></b></div>
       <p class="etiqueta">¿Cómo te pagaron?</p>
@@ -22,6 +30,8 @@
       <p class="etiqueta">¿Cuándo fue?</p>
       <div class="opciones" id="dias"></div>
       <label id="fecha-campo" hidden>¿Qué día?<input id="fecha" type="date"></label>
+      <p class="etiqueta">¿Todavía no compró?</p>
+      <button class="claro" id="presupuestar">Es un presupuesto</button>
     </div>
     <ul class="resultados" id="v-productos"></ul>
   </div>
@@ -32,7 +42,10 @@ var precioManguera = '';
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var carga = crearCarga('api_vender');
+  var carga = crearCarga('api_vender'), presupuestar = crearCarga('api_presupuestar'), perdido = crearCarga('api_anotarPerdido');
+  var presupuesto = '';      // del que sale la venta que se esta armando
+  var apartada = null;       // lo que se estaba armando cuando se toco «Corregir»
+  var correccion = cartelDeCorreccion($('v-corrigiendo'), function () { vaciar(); volver('inicio'); });
   var carro = [], dia = selectorDeDia($('dias'), $('fecha-campo')), repetidas = crearGuardiaDeRepetidos();
 
   function sumar(item) {
@@ -60,7 +73,9 @@ var precioManguera = '';
   }
 
   function pintarCarro() {
+    if (!carro.length) presupuesto = '';
     $('carro').hidden = !carro.length;
+    $('de-presupuesto').hidden = !presupuesto;
     $('renglones').replaceChildren.apply($('renglones'), carro.map(renglon));
     pintarTotal();
     mostrarError($('venta-error'), '');
@@ -84,13 +99,33 @@ var precioManguera = '';
     pintarSuma($('total'), carro.reduce(function (s, i) { return s + i.cantidad * i.precio; }, 0));
   }
 
-  function vender(medio, boton) {
+  /** false, y lo avisa, si a algun renglon le falta la cantidad o el precio. */
+  function carroCompleto() {
     var mal = carro.find(function (i) { return !(i.cantidad >= 1) || !(i.precio > 0); });
-    if (mal) return mostrarError($('venta-error'), 'Revisá ' + (mal.cantidad >= 1 ? 'el precio' : 'la cantidad') + ' de «' + mal.detalle + '».');
+    if (mal) mostrarError($('venta-error'), 'Revisá ' + (mal.cantidad >= 1 ? 'el precio' : 'la cantidad') + ' de «' + mal.detalle + '».');
+    return !mal;
+  }
+
+  function nombreDelCarro() { return carro.map(function (i) { return i.detalle; }).join(' + '); }
+
+  function copiaDelCarro() { return carro.map(function (i) { return Object.assign({}, i); }); }
+
+  /** Deja el carro como estaba antes de corregir, o vacio. */
+  function vaciar() {
+    correccion.terminar();
+    carro = apartada ? apartada.carro : [];
+    presupuesto = apartada ? apartada.presupuesto : '';
+    apartada = null;
+    dia.poner('');
+    pintar();
+  }
+
+  function vender(medio, boton) {
+    if (!carroCompleto()) return;
     var fecha = dia.fecha();
     if (fecha === null) return mostrarError($('venta-error'), 'Elegí qué día fue.');
-    var datos = { fecha: fecha, medio: medio, nombre: carro.map(function (i) { return i.detalle; }).join(' + '),
-      items: carro.map(function (i) { return Object.assign({}, i); }) };
+    var datos = { fecha: fecha, medio: medio, presupuesto: presupuesto, nombre: nombreDelCarro(), items: copiaDelCarro(),
+      corrige: correccion.ref() };
     if (repetidas.esRepetida(datos)) {
       return mostrarError($('venta-error'), 'Recién cargaste una venta igual. Si es otra, tocá ' + medio + ' de nuevo.');
     }
@@ -99,27 +134,59 @@ var precioManguera = '';
 
   function alVender(datos, r) {
     repetidas.guardada(datos);
-    carro = [];
-    dia.poner('');
-    pintar();
+    vaciar();
     volver('inicio');
-    avisar('Venta guardada: ' + plata(r.total) + '.' + (r.pedir.length ? ' Quedó anotado para pedir.' : '') +
+    // Sin «Deshacer» al corregir: anularia la nueva y no volveria la anterior.
+    avisar((datos.corrige ? 'Corregida: ' : 'Venta guardada: ') + plata(r.total) + '.' + (r.pedir.length ? ' Quedó anotado para pedir.' : '') +
       (r.faltan.length ? ' Revisá el stock de ' + r.faltan.join(', ') + '.' : ''),
-      { texto: 'Deshacer', alTocar: function () { anularCarga(r.op_id, datos.nombre); } });
+      datos.corrige ? null : { texto: 'Deshacer', alTocar: function () { anularCarga(r.op_id, datos.nombre); } });
   }
 
-  corregir.venta = function (m) {
-    carro = m.carga.items.map(function (i) { return Object.assign({}, i); });
-    dia.poner(m.fecha);
+  /** Llena el carro con renglones ya armados (de una venta o de un presupuesto). */
+  function cargar(items, dePresupuesto, fecha) {
+    carro = items.map(function (i) { return Object.assign({}, i); });
+    presupuesto = dePresupuesto;
+    dia.poner(fecha);
     $('v-buscar').value = '';
     pintar();
     mostrar('vender');
+  }
+
+  corregir.venta = function (m) {
+    if (!correccion.ref() && carro.length) apartada = { carro: carro, presupuesto: presupuesto };
+    correccion.empezar(m);
+    cargar(m.carga.items, m.carga.presupuesto, m.fecha);
   };
+  window.venderPresupuesto = function (p) {
+    cargar(p.items.map(function (i) {
+      return { producto_id: i.producto_id, detalle: i.detalle, cantidad: i.cantidad, precio: i.precio, servicio: i.servicio };
+    }), p.op_id, '');
+  };
+
+  function anotarPerdido(detalle, boton, error) {
+    enviar(perdido, { detalle: detalle, nombre: detalle }, boton, error);
+  }
 
   window.venderProducto = function (p) { sumarProducto(p); mostrar('vender'); };
   window.venderManguera = function () { sumarManguera(); mostrar('vender'); };
 
   botonesDeMedios($('medios'), vender);
+  $('presupuestar').addEventListener('click', function () {
+    if (carroCompleto()) enviar(presupuestar, { nombre: nombreDelCarro(), items: copiaDelCarro() }, $('presupuestar'), $('venta-error'));
+  });
+  // Con algo escrito en el buscador es un solo toque.
+  $('v-no-habia').addEventListener('click', function () {
+    var buscado = $('v-buscar').value.trim();
+    $('perdido').hidden = !!buscado || !$('perdido').hidden;
+    if (buscado) anotarPerdido(buscado, $('v-no-habia'), $('perdido-error'));
+    else if (!$('perdido').hidden) $('perdido-detalle').focus();
+  });
+  $('perdido').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var detalle = $('perdido-detalle').value.trim();
+    if (!detalle) return mostrarError($('perdido-error'), 'Escribí qué te pidieron.');
+    anotarPerdido(detalle, $('perdido-guardar'), $('perdido-error'));
+  });
   $('v-buscar').addEventListener('input', pintarLista);
   $('v-buscar').addEventListener('keydown', function (ev) {
     var l = ev.key === 'Enter' && $('v-buscar').value ? buscar(catalogo.productos, $('v-buscar').value) : [];
@@ -140,7 +207,20 @@ var precioManguera = '';
     sumar({ detalle: detalle, precio: precio });
   });
   document.addEventListener('catalogo', pintarLista);
-  document.addEventListener('guardado', function (ev) { if (ev.detail.fn === carga.fn) alVender(ev.detail.datos, ev.detail.respuesta); });
+  document.addEventListener('guardado', function (ev) {
+    if (ev.detail.fn === carga.fn) alVender(ev.detail.datos, ev.detail.respuesta);
+    if (ev.detail.fn === presupuestar.fn) {
+      vaciar();
+      verPresupuestos();
+      avisar('Presupuesto guardado. Ya lo podés mandar.');
+    }
+    if (ev.detail.fn === perdido.fn) {
+      $('perdido').hidden = true;
+      $('perdido-detalle').value = $('v-buscar').value = '';
+      pintarLista();
+      avisar('Anotado: te pidieron «' + ev.detail.datos.detalle + '».');
+    }
+  });
   resumir('vender', 'Tocá el producto y después cómo te pagaron');
   pintar();
 })();

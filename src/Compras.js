@@ -15,7 +15,7 @@ function facturas_() {
 }
 
 /** Campos de la ficha que una compra cambia, y que anularla devuelve. */
-const CAMBIA_LA_COMPRA = ['costo', 'ultimo_costo', 'precio', 'pedido'];
+const CAMBIA_LA_COMPRA = ['costo', 'ultimo_costo', 'precio', 'pedido', 'proveedor'];
 
 /**
  * datos: { op_id, fecha ('' = hoy), medio, proveedor, factura, items: [{ producto_id | nombre + rubro,
@@ -24,15 +24,19 @@ const CAMBIA_LA_COMPRA = ['costo', 'ultimo_costo', 'precio', 'pedido'];
 function api_comprar(datos) {
   return api_('api_comprar', PERMISOS.TODOS, function(usuario) {
     const d = datos || {}, fecha = diaDeCarga_(d.fecha), items = itemsDeCompra_(d.items);
-    const proveedor = String(d.proveedor || '').trim().slice(0, LARGO_MAXIMO.marca);
+    const proveedor = String(d.proveedor || '').trim().slice(0, LARGO_MAXIMO.proveedor);
     if (!Object.prototype.hasOwnProperty.call(facturas_(), d.factura)) throw new Error('factura invalida: ' + d.factura);
     revisarMedio_(d.medio, 'Elegí cómo pagaste.');
+    const corrige = String(d.corrige || '');
     return registrarOperacion_(
       { op_id: d.op_id, tipo: 'compra', fecha: fecha, usuario: usuario,
-        datos: { fecha: d.fecha || '', medio: d.medio, proveedor: proveedor, factura: d.factura, items: items } },
+        datos: { fecha: d.fecha || '', medio: d.medio, proveedor: proveedor, factura: d.factura, items: items, corrige: corrige } },
       function() {
-        return armarCompra_({ op_id: d.op_id, fecha: fecha, medio: d.medio, usuario: usuario.mail,
-          proveedor: proveedor, factura: d.factura }, items);
+        const anulada = correccion_(d, ['compra'], usuario, items.map(function(i) { return i.producto_id; }));
+        const compra = armarCompra_({ op_id: d.op_id, fecha: fecha, medio: d.medio, usuario: usuario.mail,
+          proveedor: proveedor, factura: d.factura }, items, estadoTras_(anulada));
+        if (anulada) compra.pedidos = anulada.pedidos.concat(compra.pedidos);
+        return compra;
       });
   });
 }
@@ -52,8 +56,8 @@ function itemsDeCompra_(items) {
   });
 }
 
-function armarCompra_(compra, items) {
-  const filas = filas_(HOJAS.PRODUCTOS), stock = stockPorProducto_(), factura = facturas_()[compra.factura];
+function armarCompra_(compra, items, estado) {
+  const filas = estado.filas, stock = estado.stock, factura = facturas_()[compra.factura];
   const tocados = {}, nuevos = [], renglones = [], movimientos = [];
   items.forEach(function(item, k) {
     const t = item.producto_id ? productoTocado_(tocados, filas, item.producto_id)
@@ -63,6 +67,7 @@ function armarCompra_(compra, items) {
     p.costo = costoPromedio_(habia, p.costo, item.cantidad, costo);
     p.ultimo_costo = costo;
     p.pedido = '';
+    if (compra.proveedor) p.proveedor = compra.proveedor;
     if (item.precio !== '') p.precio = item.precio;
     stock[p.id] = habia + item.cantidad;
     renglones.push({ op_id: compra.op_id, fecha: compra.fecha, producto_id: p.id, detalle: p.nombre, cantidad: item.cantidad,
@@ -116,20 +121,53 @@ function costoPromedio_(hay, costo, entran, nuevo) {
 }
 
 /**
- * Pedidos que devuelven la ficha a como estaba antes de la compra. Un campo que
- * cambio despues (otra compra, o a mano) queda como esta.
+ * { producto_id: campos } que vuelven atras al anular la compra `ref`. Un campo que
+ * cambio despues queda como esta, salvo el costo: a ese se le saca el aporte de la compra.
  */
-function pedidosDeshacerCompra_(op_id) {
-  const cambios = {};
-  leer_(HOJAS.COMPRAS).filter(function(r) { return r.op_id === op_id && r.cantidad > 0; }).forEach(function(r) {
-    const c = cambios[r.producto_id] || (cambios[r.producto_id] = { antes: JSON.parse(r.antes) });
-    c.despues = JSON.parse(r.despues);
+function fichasSinLaCompra_(ref, conservar) {
+  const cerradas = cerradas_(leer_(HOJAS.LIBRO)), stock = stockPorProducto_();
+  const renglones = leer_(HOJAS.COMPRAS).filter(function(r) { return r.cantidad > 0; });
+  const movidos = leer_(HOJAS.STOCK_MOV), fichas = {};
+  filas_(HOJAS.PRODUCTOS).forEach(function(f) {
+    const p = f.fila, historia = renglones.filter(function(r) { return r.producto_id === p.id; });
+    const propios = historia.filter(function(r) { return r.op_id === ref; });
+    if (!propios.length) return;
+    const vigentes = historia.filter(function(r) { return cerradas[r.op_id] !== 'anulacion'; });
+    const antes = JSON.parse(propios[0].antes), despues = JSON.parse(propios[propios.length - 1].despues);
+    const volver = {};
+    ['precio', 'pedido', 'proveedor'].forEach(function(c) { if (p[c] === despues[c]) volver[c] = antes[c]; });
+    Object.assign(volver, costoSinLaCompra_(p, stock[p.id] || 0, historia, vigentes, ref));
+    // La compra lo dio de alta y no le paso nada mas: se va con ella, y se puede volver a cargar.
+    const soloEsto = movidos.every(function(m) { return m.producto_id !== p.id || m.op_id === ref; });
+    if (p.id.indexOf(ref + '-') === 0 && soloEsto && conservar.indexOf(p.id) === -1) volver.activo = false;
+    fichas[p.id] = volver;
   });
-  return [].concat.apply([], filas_(HOJAS.PRODUCTOS).filter(function(f) { return cambios[f.fila.id]; }).map(function(f) {
-    const c = cambios[f.fila.id], volver = {};
-    CAMBIA_LA_COMPRA.forEach(function(campo) {
-      if (f.fila[campo] === c.despues[campo]) volver[campo] = c.antes[campo];
-    });
-    return pedidosActualizar_(HOJAS.PRODUCTOS, f.n, volver);
+  return fichas;
+}
+
+/**
+ * { costo, ultimo_costo } sin la compra `ref`, o nada si el costo se cambio a mano.
+ * `historia`: todos los renglones de compra del producto; `vigentes`: los no anulados. Pura.
+ */
+function costoSinLaCompra_(p, hay, historia, vigentes, ref) {
+  const ultimo = vigentes[vigentes.length - 1];
+  if (p.ultimo_costo !== ultimo.costo) return {};
+  const otros = vigentes.filter(function(r) { return r.op_id !== ref; });
+  const propios = vigentes.filter(function(r) { return r.op_id === ref; });
+  const antes = JSON.parse(propios[0].antes), despues = JSON.parse(propios[propios.length - 1].despues);
+  if (ultimo.op_id === ref && p.costo === despues.costo) return { costo: antes.costo, ultimo_costo: antes.ultimo_costo };
+  const inicial = JSON.parse(historia[0].antes);
+  if (!otros.length) return { costo: inicial.costo, ultimo_costo: inicial.ultimo_costo };
+  const cantidad = propios.reduce(function(s, r) { return s + r.cantidad; }, 0);
+  const pagado = propios.reduce(function(s, r) { return s + r.cantidad * r.costo; }, 0);
+  const resto = hay - cantidad > 0 ? centavos_((hay * p.costo - pagado) / (hay - cantidad)) : 0;
+  const anterior = otros[otros.length - 1].costo;
+  return { costo: resto > 0 ? resto : anterior, ultimo_costo: anterior };
+}
+
+function pedidosDeFichas_(fichas) {
+  if (!Object.keys(fichas).length) return [];
+  return [].concat.apply([], filas_(HOJAS.PRODUCTOS).filter(function(f) { return fichas[f.fila.id]; }).map(function(f) {
+    return pedidosActualizar_(HOJAS.PRODUCTOS, f.n, fichas[f.fila.id]);
   }));
 }

@@ -5,12 +5,23 @@
     <button class="mediano" id="ir-gasto">Gasté<small>Luz, flete, insumos</small></button>
     <button class="mediano" id="ir-comprar">Compré<small>Mercadería</small></button>
   </div>
+  <button class="claro" id="ir-presupuestos" hidden></button>
   <div id="fijos"></div>
   <div class="tarjeta" id="pedir" hidden>
     <p id="pedir-texto"></p>
     <div class="botones"><button class="secundario" id="pedir-ver">Ver lista</button></div>
   </div>
   <div id="fallados"></div>
+  <div id="este-mes" hidden>
+    <h2>Este mes</h2>
+    <dl id="mes-resumen"></dl>
+    <p class="mensaje" id="mes-sin-dato" hidden></p>
+    <details>
+      <summary>Mercadería por rubro</summary>
+      <ul id="mes-rubros"></ul>
+    </details>
+    <button class="claro" id="ver-plata">Ver todo en Plata</button>
+  </div>
   <h2>Lo último que cargaste</h2>
   <p class="mensaje error" id="inicio-error" hidden></p>
   <ul id="ultimas"></ul>
@@ -20,7 +31,7 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var reclamo = crearCarga('api_resolverFalla');
-  var pedido = 0;
+  var pedido = 0, mes = null;
 
   function traer() {
     var turno = ++pedido;
@@ -33,6 +44,10 @@
         ? r.ultimas.map(function (m) { return filaMovimiento(m, $('inicio-error')); })
         : [elem('li', { clase: 'vacio', texto: 'Todavía no cargaste nada.' })]);
       $('fallados').replaceChildren.apply($('fallados'), r.fallados.map(fallado));
+      $('ir-presupuestos').hidden = !r.presupuestos.length;
+      $('ir-presupuestos').textContent = 'Presupuestos sin vender: ' + r.presupuestos.length;
+      mes = r.mes;
+      pintarMes();
       $('fijos').replaceChildren.apply($('fijos'), r.fijos.map(fijo));
       document.dispatchEvent(new CustomEvent('inicio', { detail: r }));
     }, function (e) {
@@ -40,12 +55,43 @@
     });
   }
 
+  /** Lo que vale la mercaderia del local, al costo, por rubro. `sinCosto`: productos que no se pueden contar. */
+  function mercaderia() {
+    var rubros = {}, total = 0, sinCosto = 0;
+    catalogo.productos.filter(function (p) { return p.stock > 0; }).forEach(function (p) {
+      if (p.costo === '' || p.costo === undefined) { sinCosto++; return; }
+      rubros[p.rubro] = (rubros[p.rubro] || 0) + p.stock * p.costo;
+      total += p.stock * p.costo;
+    });
+    return { rubros: rubros, total: total, sinCosto: sinCosto };
+  }
+
+  function dato(titulo, valor) { return elem('div', {}, [elem('dt', { texto: titulo }), elem('dd', { texto: valor })]); }
+
+  /** Solo para quien ve costos: el servidor no manda `mes` a los demas. */
+  function pintarMes() {
+    $('este-mes').hidden = !mes;
+    if (!mes) return;
+    var m = mercaderia();
+    $('mes-resumen').replaceChildren(
+      dato((mes.ganancia < 0 ? 'Perdiste' : 'Ganaste') + ', sin IVA', plata(Math.abs(mes.ganancia))),
+      dato('Efectivo en la caja', mes.contada ? conSigno(mes.caja) : 'Sin contar'),
+      dato('Mercadería, al costo', catalogo.listo ? plata(Math.round(m.total)) : '…'));
+    $('mes-rubros').replaceChildren.apply($('mes-rubros'), Object.keys(m.rubros).sort().map(function (r) {
+      return elem('li', {}, [elem('div', { clase: 'fila' }, [elem('b', { texto: r }), elem('b', { texto: plata(Math.round(m.rubros[r])) })])]);
+    }));
+    var faltan = [mes.sinDato && cuantos(mes.sinDato, 'venta o rotura sin costo no está contada', 'ventas o roturas sin costo no están contadas') + ' en lo que ganaste',
+      m.sinCosto && cuantos(m.sinCosto, 'producto sin costo no está contado', 'productos sin costo no están contados') + ' en la mercadería'].filter(Boolean);
+    $('mes-sin-dato').hidden = !faltan.length;
+    $('mes-sin-dato').textContent = faltan.join('. ') + '.';
+  }
+
   /** Un gasto de todos los meses que todavia no se anoto. */
   function fijo(f) {
     var si = elem('button', { clase: 'secundario', texto: 'Sí, lo mismo' }), otro = elem('button', { clase: 'claro', texto: 'Otro monto' });
     var error = elem('p', { clase: 'mensaje error', oculto: true });
     si.addEventListener('click', function () { pagarFijo(f, si, error); });
-    otro.addEventListener('click', function () { anotarSalida('gasto', { detalle: f.nombre, monto: f.monto, repite: true }); });
+    otro.addEventListener('click', function () { anotarSalida('gasto', { detalle: f.nombre, monto: f.monto, iva: f.iva, repite: true }); });
     return elem('div', { clase: 'cartel' }, [
       elem('p', { texto: '¿Pagaste ' + f.nombre + ' este mes? La última vez fueron ' + plata(f.monto) + ' (' + f.medio + ').' }),
       elem('div', { clase: 'botones' }, [si, otro]), error]);
@@ -73,6 +119,9 @@
   $('ir-gasto').addEventListener('click', function () { anotarSalida('gasto'); });
   $('ir-comprar').addEventListener('click', function () { irAComprar(); });
   $('pedir-ver').addEventListener('click', function () { verParaPedir(); });
+  $('ir-presupuestos').addEventListener('click', function () { verPresupuestos(); });
+  $('ver-plata').addEventListener('click', function () { mostrar('plata'); });
+  document.addEventListener('catalogo', pintarMes);
   document.addEventListener('catalogo', pintarPedir);
   document.addEventListener('guardado', traer);
   document.addEventListener('actualizar', traer);

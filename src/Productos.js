@@ -2,7 +2,7 @@
 
 const RUBROS = ['Radiadores', 'Electroventiladores', 'Calefacción', 'Otros'];
 
-const LARGO_MAXIMO = { nombre: 80, autos: 300, codigo: 80, marca: 40 };
+const LARGO_MAXIMO = { nombre: 80, autos: 300, codigo: 80, marca: 40, proveedor: 40 };
 const MONTO_MAXIMO = 1e9;
 const UNIDADES_MAXIMO = 9999;
 
@@ -47,7 +47,7 @@ function api_guardarProducto(datos) {
 /** Lo que ve cada rol. Unico lugar que arma un producto para una respuesta. */
 function productoPara_(usuario, p, stock) {
   const v = { id: p.id, rubro: p.rubro, nombre: p.nombre, autos: p.autos, codigo: p.codigo, marca: p.marca,
-    precio: p.precio, minimo: p.minimo, stock: stock, pedido: pedidoVigente_(p.pedido, hoy_()) };
+    proveedor: p.proveedor, precio: p.precio, minimo: p.minimo, stock: stock, pedido: pedidoVigente_(p.pedido, hoy_()) };
   if (veCostos_(usuario)) {
     v.costo = p.costo;
     v.ultimo = p.ultimo_costo === '' ? p.costo : p.ultimo_costo;

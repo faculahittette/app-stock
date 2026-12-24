@@ -1,0 +1,39 @@
+<section class="pantalla" id="presupuestos" data-tab="inicio" data-titulo="Presupuestos" hidden>
+  <button class="volver" id="pr-volver">Volver</button>
+  <p class="mensaje error" id="pr-error" hidden></p>
+  <p class="mensaje" id="pr-vacio" hidden>No hay presupuestos pendientes. Para hacer uno, armalo como una venta y tocá «Es un presupuesto».</p>
+  <div id="pr-lista"></div>
+</section>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var baja = crearCarga('api_borrarPresupuesto');
+
+  function tarjeta(p) {
+    var mandar = elem('a', { clase: 'boton secundario', texto: 'Mandar por WhatsApp' });
+    mandar.href = enlaceWhatsApp(mensajeDePresupuesto(p.items, p.total));
+    mandar.target = '_blank';
+    mandar.rel = 'noopener';
+    var vender = elem('button', { texto: 'Se vendió' }), borrar = elem('button', { clase: 'anular', texto: 'Borrar' });
+    var error = elem('p', { clase: 'mensaje error', oculto: true });
+    vender.addEventListener('click', function () { venderPresupuesto(p); });
+    conConfirmacion(borrar, '¿Borrar?', function () {
+      enviar(baja, { ref: p.op_id, nombre: 'Borrar presupuesto' }, borrar, error);
+    });
+    return elem('div', { clase: 'tarjeta' }, [
+      elem('p', {}, p.items.map(function (i) { return elem('span', { clase: 'linea', texto: i.cantidad + ' × ' + i.detalle }); })),
+      elem('div', { clase: 'total' }, [elem('span', { texto: nombreDeDia(p.fecha) }), elem('b', { texto: plata(p.total) })]),
+      elem('div', { clase: 'botones' }, [mandar, vender]), borrar, error]);
+  }
+
+  window.verPresupuestos = function () { mostrar('presupuestos'); };
+  $('pr-volver').addEventListener('click', function () { volver('inicio'); });
+  document.addEventListener('inicio', function (ev) {
+    var l = ev.detail.presupuestos;
+    $('pr-vacio').hidden = !!l.length;
+    $('pr-lista').replaceChildren.apply($('pr-lista'), l.map(tarjeta));
+  });
+  document.addEventListener('guardado', function (ev) { if (ev.detail.fn === baja.fn) avisar('Presupuesto borrado.'); });
+})();
+</script>
