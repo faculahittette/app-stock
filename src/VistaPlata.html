@@ -1,0 +1,118 @@
+<section class="pantalla" id="plata" data-tab="plata" data-titulo="Entradas y salidas" hidden>
+  <p class="mensaje error" id="plata-error" hidden></p>
+  <div class="mes">
+    <button class="claro corto" id="mes-anterior" aria-label="Mes anterior">‹</button>
+    <h2 id="mes-nombre"></h2>
+    <button class="claro corto" id="mes-siguiente" aria-label="Mes siguiente">›</button>
+  </div>
+  <dl id="p-resumen"></dl>
+  <p class="mensaje" id="p-sin-dato" hidden></p>
+  <div class="botones">
+    <button class="secundario" id="p-gasto">Anotar un gasto</button>
+    <button class="claro" id="p-retiro">Saqué plata para mí</button>
+    <button class="claro" id="p-iva">Pagué el IVA</button>
+  </div>
+  <form class="tarjeta" id="caja">
+    <p id="caja-texto"></p>
+    <label for="contado">Contá la plata y escribí cuánta hay</label>
+    <div class="paso"><input id="contado" inputmode="decimal" autocomplete="off"><button class="secundario" id="caja-guardar">Guardar</button></div>
+    <p class="mensaje error" id="caja-error" hidden></p>
+  </form>
+  <details id="p-fijos">
+    <summary>Gastos de todos los meses</summary>
+    <ul id="p-fijos-lista"></ul>
+  </details>
+  <div class="opciones" id="p-filtro"></div>
+  <div id="p-dias"></div>
+  <button class="claro" id="p-mas" hidden>Ver más días</button>
+</section>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  var FILTROS = ['Todo', 'Entró', 'Salió'], DIAS_VISIBLES = 4;
+  var conteo = crearCarga('api_contarCaja');
+  var datos = null, periodo = '', filtro = FILTROS[0], dias = DIAS_VISIBLES, pedido = 0;
+
+  function traer() {
+    var turno = ++pedido;
+    return pedir('api_plata', { periodo: periodo }).then(function (r) {
+      if (turno !== pedido) return;          // ya se pidio otro mes
+      mostrarError($('plata-error'), '');
+      datos = r;
+      pintar();
+    }, function (e) {
+      if (turno === pedido) mostrarError($('plata-error'), 'No pude traer la plata. ' + e.message);
+    });
+  }
+
+  function dato(titulo, valor) { return elem('div', {}, [elem('dt', { texto: titulo }), elem('dd', { texto: valor })]); }
+
+  function pintar() {
+    var i = datos.meses.indexOf(datos.periodo);
+    $('mes-nombre').textContent = MESES[Number(datos.periodo.slice(5)) - 1] + ' ' + datos.periodo.slice(0, 4);
+    $('mes-anterior').disabled = i >= datos.meses.length - 1;
+    $('mes-siguiente').disabled = i <= 0;
+    $('p-resumen').replaceChildren(dato('Entró', plata(datos.entro)), dato('Salió', plata(datos.salio)),
+      dato('Diferencia', conSigno(datos.entro - datos.salio)),
+      dato((datos.ganancia < 0 ? 'Perdiste' : 'Ganaste') + ', sin IVA', plata(Math.abs(datos.ganancia))));
+    $('p-sin-dato').hidden = !datos.sinDato;
+    $('p-sin-dato').textContent = 'Sin contar ' + cuantos(datos.sinDato, 'venta', 'ventas') + ' de productos sin costo cargado.';
+    $('caja-texto').textContent = datos.contada ? 'En la caja tendría que haber ' + conSigno(datos.caja) + ' en efectivo.'
+      : 'Todavía no contaste la caja. La primera vez queda como plata inicial.';
+    $('p-fijos').hidden = !datos.fijos.length;
+    $('p-fijos-lista').replaceChildren.apply($('p-fijos-lista'), datos.fijos.map(fijo));
+    pintarMovimientos();
+  }
+
+  function fijo(nombre) {
+    var b = elem('button', { clase: 'claro corto', texto: 'Ya no se paga' }), error = elem('p', { clase: 'mensaje error', oculto: true });
+    conConfirmacion(b, '¿Sacarlo?', function () { dejarDeRepetir(nombre, b, error); });
+    return elem('li', {}, [elem('div', { clase: 'fila' }, [elem('b', { texto: nombre }), b]), error]);
+  }
+
+  function pintarMovimientos() {
+    pintarOpciones($('p-filtro'), FILTROS, filtro, function (f) { filtro = f; dias = DIAS_VISIBLES; pintarMovimientos(); });
+    // Los conteos de caja no son ni una venta ni un pago: no estan en los totales ni en estos filtros.
+    var l = datos.movimientos.filter(function (m) {
+      return filtro === FILTROS[0] || (m.tipo !== 'caja' && (filtro === FILTROS[1] ? m.monto > 0 : m.monto < 0));
+    });
+    var fechas = l.map(function (m) { return m.fecha; }).filter(function (f, i, todas) { return todas.indexOf(f) === i; });
+    $('p-mas').hidden = fechas.length <= dias;
+    $('p-dias').replaceChildren.apply($('p-dias'), !fechas.length ? [elem('p', { clase: 'mensaje', texto: 'No hay nada cargado.' })]
+      : fechas.slice(0, dias).map(function (fecha) {
+        return elem('ul', {}, l.filter(function (m) { return m.fecha === fecha; })
+          .map(function (m) { return filaMovimiento(m, $('plata-error')); }));
+      }));
+  }
+
+  function cambiarDeMes(paso) {
+    periodo = datos.meses[datos.meses.indexOf(periodo || datos.periodo) + paso];
+    dias = DIAS_VISIBLES;
+    traer();
+  }
+
+  $('mes-anterior').addEventListener('click', function () { cambiarDeMes(1); });
+  $('mes-siguiente').addEventListener('click', function () { cambiarDeMes(-1); });
+  $('p-mas').addEventListener('click', function () { dias += 7; pintarMovimientos(); });
+  ['gasto', 'retiro', 'iva'].forEach(function (t) { $('p-' + t).addEventListener('click', function () { anotarSalida(t); }); });
+  $('caja').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var contado = numeroDe($('contado').value);
+    if (!(contado >= 0)) return mostrarError($('caja-error'), 'Escribí cuánta plata contaste.');
+    enviar(conteo, { contado: contado, nombre: 'Caja contada' }, $('caja-guardar'), $('caja-error'));
+  });
+  document.addEventListener('pantalla', function (ev) { if (ev.detail === 'plata') traer(); });
+  document.addEventListener('guardado', function (ev) {
+    if (ev.detail.fn === conteo.fn) {
+      var r = ev.detail.respuesta;
+      $('contado').value = '';
+      avisar(r.inicial ? 'Anotada la plata inicial.' : !r.diferencia ? 'La caja cerró justo.'
+        : (r.diferencia > 0 ? 'Sobran ' : 'Faltan ') + plata(Math.abs(r.diferencia)) + '. Quedó anotado.');
+    }
+    if (pantallaActual() === 'plata') traer();
+  });
+  document.addEventListener('actualizar', function () { if (pantallaActual() === 'plata') traer(); });
+})();
+</script>

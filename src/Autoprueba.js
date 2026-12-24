@@ -90,5 +90,17 @@ const AUTOPRUEBAS = [
     comprobar_(stockPorProducto_()[id] === 3, 'anular no devolvio el stock');
     comprobar_(suma(HOJAS.LIBRO, 'monto') === plata && suma(HOJAS.ITEMS, 'cantidad') === renglones, 'anular no dejo todo como estaba');
     hecho(api_guardarProducto(Object.assign({}, datos, { op_id: Utilities.getUuid(), id: id, activo: false })));
+  } },
+  { nombre: 'Una compra sube el stock y el costo, y anularla los devuelve', fn: function() {
+    const id = Utilities.getUuid(), compra = Utilities.getUuid();
+    const hecho = function(r) { comprobar_(r.ok, r.error); };
+    const ficha = function() { return leer_(HOJAS.PRODUCTOS).filter(function(x) { return x.id === id; })[0]; };
+    const datos = { op_id: id, rubro: RUBROS[0], nombre: 'Autoprueba ' + id.slice(0, 8), stock: 1, costo: 100 };
+    hecho(api_guardarProducto(datos));
+    hecho(api_comprar({ op_id: compra, medio: MEDIOS[1], factura: 'sin_factura', items: [{ producto_id: id, cantidad: 1, importe: 300 }] }));
+    comprobar_(stockPorProducto_()[id] === 2 && ficha().costo === 200, 'la compra dio costo ' + ficha().costo);
+    hecho(api_anular({ op_id: Utilities.getUuid(), ref: compra }));
+    comprobar_(stockPorProducto_()[id] === 1 && ficha().costo === 100, 'anular no dejo todo como estaba');
+    hecho(api_guardarProducto(Object.assign({}, datos, { op_id: Utilities.getUuid(), id: id, activo: false })));
   } }
 ];

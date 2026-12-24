@@ -1,0 +1,113 @@
+<section class="pantalla" id="gasto" data-tab="inicio" data-titulo="Sale plata" hidden>
+  <button class="volver" id="gasto-volver">Volver</button>
+  <h2 id="gasto-titulo"></h2>
+  <ul id="g-conocidos"></ul>
+  <button class="claro" id="g-otro">Otro gasto</button>
+  <div id="g-form" hidden>
+    <p id="g-ayuda"></p>
+    <label id="g-detalle-campo">¿En qué?<input id="g-detalle" maxlength="80" autocomplete="off"></label>
+    <label>¿Cuánto?<input id="g-monto" inputmode="decimal" autocomplete="off"></label>
+    <label class="marca" id="g-repite-campo"><input id="g-repite" type="checkbox"><span>Se paga todos los meses</span></label>
+    <p class="etiqueta">¿Cómo pagaste?</p>
+    <div class="cobro" id="g-medios"></div>
+    <p class="mensaje error" id="gasto-error" hidden></p>
+    <p class="etiqueta">¿Cuándo fue?</p>
+    <div class="opciones" id="g-dias"></div>
+    <label id="g-fecha-campo" hidden>¿Qué día?<input id="g-fecha" type="date"></label>
+  </div>
+</section>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var PANTALLAS = {
+    gasto: { titulo: '¿En qué gastaste?', ayuda: '' },
+    retiro: { titulo: '¿Cuánto sacaste?', ayuda: 'No cuenta como gasto del local: solo baja la plata que hay.' },
+    iva: { titulo: '¿Cuánto pagaste de IVA?', ayuda: 'El IVA ya se descuenta de la ganancia: acá solo baja la plata que hay.' }
+  };
+  var carga = crearCarga('api_anotarSalida'), baja = crearCarga('api_dejarDeRepetir');
+  var tipo = 'gasto', conocidos = [], dia = selectorDeDia($('g-dias'), $('g-fecha-campo')), repetidas = crearGuardiaDeRepetidos();
+
+  /** `datos`: { detalle, monto, repite, fecha } para llegar con el formulario lleno. */
+  function abrir(queTipo, datos) {
+    tipo = queTipo;
+    $('gasto-titulo').textContent = PANTALLAS[tipo].titulo;
+    $('g-ayuda').textContent = PANTALLAS[tipo].ayuda;
+    var elegir = tipo === 'gasto' && !datos;
+    $('g-conocidos').hidden = $('g-otro').hidden = !elegir;
+    $('g-form').hidden = elegir;
+    if (!elegir) llenar(datos || {});
+    mostrar('gasto');
+  }
+
+  function llenar(d) {
+    $('g-detalle').value = d.detalle || '';
+    $('g-detalle-campo').hidden = tipo !== 'gasto';
+    $('g-repite-campo').hidden = tipo !== 'gasto';
+    $('g-repite').checked = !!d.repite;
+    $('g-monto').value = d.monto ? String(d.monto).replace('.', ',') : '';
+    dia.poner(d.fecha || '');
+    mostrarError($('gasto-error'), '');
+  }
+
+  function formulario(datos) {
+    $('g-conocidos').hidden = $('g-otro').hidden = true;
+    $('g-form').hidden = false;
+    llenar(datos);
+    $(datos.detalle ? 'g-monto' : 'g-detalle').focus();
+    $('g-monto').select();
+  }
+
+  function pintarConocidos() {
+    $('g-conocidos').replaceChildren.apply($('g-conocidos'), conocidos.map(function (g) {
+      var b = elem('button', { clase: 'fila' }, [elem('b', { texto: g.nombre }),
+        elem('span', { clase: 'derecha' }, g.monto === '' ? [] : [elem('small', { texto: 'La última vez' }), elem('b', { texto: plata(g.monto) })])]);
+      b.addEventListener('click', function () { formulario({ detalle: g.nombre, monto: g.monto, repite: g.fijo }); });
+      return elem('li', {}, [b]);
+    }));
+  }
+
+  function guardar(medio, boton) {
+    var detalle = $('g-detalle').value.trim(), monto = numeroDe($('g-monto').value), fecha = dia.fecha();
+    if (tipo === 'gasto' && !detalle) return mostrarError($('gasto-error'), 'Escribí en qué gastaste.');
+    if (!(monto > 0)) return mostrarError($('gasto-error'), 'Escribí cuánto.');
+    if (fecha === null) return mostrarError($('gasto-error'), 'Elegí qué día fue.');
+    var datos = { tipo: tipo, fecha: fecha, detalle: detalle, monto: monto, medio: medio, repite: $('g-repite').checked,
+      nombre: detalle || NOMBRE_DE_TIPO[tipo] };
+    if (repetidas.esRepetida(datos)) {
+      return mostrarError($('gasto-error'), 'Recién cargaste uno igual. Si es otro, tocá ' + medio + ' de nuevo.');
+    }
+    enviar(carga, datos, boton, $('gasto-error'));
+  }
+
+  function alGuardar(datos, r) {
+    repetidas.guardada(datos);
+    volver('inicio');
+    avisar('Guardado: ' + datos.nombre + ', ' + plata(r.total) + '.',
+      { texto: 'Deshacer', alTocar: function () { anularCarga(r.op_id, datos.nombre); } });
+  }
+
+  ['gasto', 'retiro', 'iva'].forEach(function (t) {
+    corregir[t] = function (m) {
+      var g = conocidos.find(function (x) { return x.nombre === m.detalle; });
+      abrir(t, { detalle: m.detalle, monto: -m.monto, fecha: m.fecha, repite: !!g && g.fijo });
+    };
+  });
+
+  /** «Sí, lo mismo» de un gasto de todos los meses: un solo toque. */
+  window.pagarFijo = function (f, boton, error) {
+    enviar(carga, { tipo: 'gasto', fecha: '', detalle: f.nombre, monto: f.monto, medio: f.medio, repite: true, nombre: f.nombre }, boton, error);
+  };
+  window.dejarDeRepetir = function (nombre, boton, error) { enviar(baja, { nombre: nombre }, boton, error); };
+  window.anotarSalida = abrir;
+
+  botonesDeMedios($('g-medios'), guardar);
+  $('g-otro').addEventListener('click', function () { formulario({}); });
+  $('gasto-volver').addEventListener('click', function () { volver('inicio'); });
+  document.addEventListener('inicio', function (ev) { conocidos = ev.detail.gastos; pintarConocidos(); });
+  document.addEventListener('guardado', function (ev) {
+    if (ev.detail.fn === carga.fn) alGuardar(ev.detail.datos, ev.detail.respuesta);
+    if (ev.detail.fn === baja.fn) avisar('Listo: no te lo pregunto más.');
+  });
+})();
+</script>

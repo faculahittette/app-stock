@@ -79,7 +79,7 @@ test('hojas: cada hoja tiene id, nombre y columnas únicos', () => {
 test('autoprueba: pasa entera en prueba, y no corre en la app real', () => {
   const prueba = cargarProyecto({ destino: 'prueba' }).comoUsuario('admin@test.com');
   const r = plano(prueba.gas.api_autoprueba());
-  assert.equal(r.pruebas.length, 5);
+  assert.equal(r.pruebas.length, 6);
   assert.deepEqual(r.pruebas.filter((p) => !p.paso), []);
   const real = cargarProyecto({ destino: 'main' }).comoUsuario('admin@test.com');
   assert.match(real.gas.api_autoprueba().error, /solo corre en la app de prueba/);

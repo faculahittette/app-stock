@@ -2,7 +2,7 @@
 
 ## Etapa 0: diseño
 - [x] Facundo aprobó la maqueta de Inicio, Vender y Stock (24/12)
-- [ ] OK a Comprar y Plata, antes de la etapa 4
+- [x] OK a Comprar y Plata (24/12)
 
 ## Etapa 1: base
 - [x] Permisos, guardado sin duplicados, tests y CI
@@ -28,11 +28,17 @@
 - [x] OK de Facundo y pasada a `main` (24/12)
 - [ ] Probar cómo se restaura un respaldo
 
-## Etapa 4: compras, gastos y caja
-- [ ] Una compra borra `pedido` del producto, igual que un conteo que sube el stock
+## Etapa 4: compras, gastos y Plata (en `prueba`)
+- [x] Compras, gastos, gastos de todos los meses, retiros, pago de IVA, caja y pestaña Plata
+- [x] Anular y corregir desde la app, también cargas viejas (Plata las lista todas)
+- [ ] La autoprueba pasa en Google (6 comprobaciones, app de prueba)
+- [ ] Revisión de Opus: plata, stock y permisos
+- [ ] Facundo: un día completo de prueba cierra sin diferencias; después pasa a `main`
+- [ ] Gastos con factura A (restar sin IVA): hoy todos restan por el total
 
 ## Etapa 5: resultado
-- [ ] Avisar cuántas ventas quedaron sin costo conocido (`items.costo` vacío)
+- [x] Plata avisa cuántas ventas quedaron sin costo conocido
+- [ ] Lo mismo en Inicio, con el stock valorizado
 
 ## Cada tanto
 - [ ] Versiones guardadas de Apps Script: el máximo es 200 por proyecto (el deploy avisa desde la 150)

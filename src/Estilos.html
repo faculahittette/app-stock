@@ -45,6 +45,12 @@ form > button { margin-top: 16px; }
 ul { list-style: none; margin: 16px 0 0; padding: 0; border-top: 1px solid var(--linea); }
 li { border-bottom: 1px solid var(--linea); overflow-wrap: anywhere; }
 small { display: block; color: var(--texto-2); font-size: 16px; font-weight: 400; }
+.acciones { display: flex; justify-content: flex-end; gap: 18px; }
+.marca { display: flex; align-items: center; gap: 12px; min-height: 52px; margin-top: 8px; font-weight: 500; }
+.marca input { width: 28px; height: 28px; margin: 0; flex: none; accent-color: var(--foco); }
+.botones .mediano { margin-top: 0; }
+#fijos .cartel { margin: 16px 0 0; }
+.mes { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 #autoprueba { margin-top: 56px; }
 #autoprueba li { padding: 12px 0; }
 .fila { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 68px; padding: 12px 0;
@@ -83,27 +89,27 @@ svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width:
 .anular { width: auto; min-height: 44px; padding: 0; background: none; color: var(--error); font-weight: 600; }
 .anulada { opacity: .65; }
 .anulada b:first-child { text-decoration: line-through; }
-.venta { display: flex; flex-direction: column; }
-.venta .carro { order: 2; background: var(--suave); border-radius: 16px; padding: 16px; margin-top: 16px; }
-.venta .resultados { order: 3; }
-.venta.buscando .resultados { order: 1; }
+.carga { display: flex; flex-direction: column; }
+.carga .carro { order: 2; background: var(--suave); border-radius: 16px; padding: 16px; margin-top: 16px; }
+.carga .resultados { order: 3; }
+.carga.buscando .resultados { order: 1; }
 .renglon { border-bottom: 1px solid var(--linea); padding: 12px 0; }
 .renglon p:first-child { margin: 0; font-weight: 600; }
 .renglon .paso { justify-content: space-between; }
 .renglon .paso button { width: 48px; min-height: 48px; background: var(--fondo); border: 2px solid var(--linea); }
 .renglon .paso input { height: 48px; padding: 0 8px; }
 .renglon .cantidad { flex: 0 0 60px; }
-.renglon .precio { flex: 0 1 150px; margin-left: auto; text-align: right; }
+.renglon :is(.precio, .importe) { flex: 0 1 150px; margin-left: auto; text-align: right; }
 .total { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 0 4px; }
 .total b { font: 700 38px/1.1 'Barlow Semi Condensed', Barlow, system-ui, sans-serif; }
 .cobro { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .cobro button { min-height: 64px; padding: 4px 8px; }
 .prueba { margin: 0; padding: 6px 16px; background: var(--aviso); font-weight: 600; }
 @media (min-width: 900px) {
-  body:has(#vender:not([hidden])) :is(main, header > *) { max-width: 1080px; }
-  .venta, .venta.buscando { display: grid; grid-template: 'buscar carro' auto 'lista carro' 1fr / minmax(0, 1fr) 420px; gap: 0 28px; align-items: start; }
-  .venta > :first-child { grid-area: buscar; }
-  .venta .carro { grid-area: carro; margin-top: 6px; }
-  .venta .resultados { grid-area: lista; }
+  body:has(:is(#vender, #comprar):not([hidden])) :is(main, header > *) { max-width: 1080px; }
+  .carga, .carga.buscando { display: grid; grid-template: 'buscar carro' auto 'lista carro' 1fr / minmax(0, 1fr) 420px; gap: 0 28px; align-items: start; }
+  .carga > :first-child { grid-area: buscar; }
+  .carga .carro { grid-area: carro; margin-top: 6px; }
+  .carga .resultados { grid-area: lista; }
 }
 </style>

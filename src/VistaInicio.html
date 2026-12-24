@@ -1,6 +1,11 @@
 <section class="pantalla" id="inicio" data-tab="inicio" data-titulo="Hola, ¿qué pasó?">
   <button class="grande" id="ir-vender">Vendí<small>Buscás el producto y tocás cómo te pagaron</small></button>
   <button class="mediano" id="ir-manguera">Arreglé una manguera</button>
+  <div class="botones">
+    <button class="mediano" id="ir-gasto">Gasté<small>Luz, flete, insumos</small></button>
+    <button class="mediano" id="ir-comprar">Compré<small>Mercadería</small></button>
+  </div>
+  <div id="fijos"></div>
   <div class="tarjeta" id="pedir" hidden>
     <p id="pedir-texto"></p>
     <div class="botones"><button class="secundario" id="pedir-ver">Ver lista</button></div>
@@ -14,7 +19,7 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var anulacion = crearCarga('api_anular'), reclamo = crearCarga('api_resolverFalla');
+  var reclamo = crearCarga('api_resolverFalla');
   var pedido = 0;
 
   function traer() {
@@ -24,25 +29,26 @@
       mostrarError($('inicio-error'), '');
       resumir('inicio', 'Hoy: ' + cuantos(r.hoy.ventas, 'venta', 'ventas') + ' por ' + plata(r.hoy.total));
       precioManguera = r.manguera;
-      $('ultimas').replaceChildren.apply($('ultimas'), r.ultimas.length ? r.ultimas.map(fila)
-        : [elem('li', { clase: 'vacio', texto: 'Todavía no cargaste ninguna venta.' })]);
+      $('ultimas').replaceChildren.apply($('ultimas'), r.ultimas.length
+        ? r.ultimas.map(function (m) { return filaMovimiento(m, $('inicio-error')); })
+        : [elem('li', { clase: 'vacio', texto: 'Todavía no cargaste nada.' })]);
       $('fallados').replaceChildren.apply($('fallados'), r.fallados.map(fallado));
+      $('fijos').replaceChildren.apply($('fijos'), r.fijos.map(fijo));
+      document.dispatchEvent(new CustomEvent('inicio', { detail: r }));
     }, function (e) {
       if (turno === pedido) mostrarError($('inicio-error'), 'No pude traer lo último. ' + e.message);
     });
   }
 
-  function fila(o) {
-    var venta = o.tipo === 'venta';
-    var derecha = [elem('b', { texto: venta ? plata(o.monto) : 'Sin cobrar' })];
-    if (!o.cerrada) {
-      var b = elem('button', { clase: 'anular', texto: 'Anular' });
-      conConfirmacion(b, '¿Anular?', function () { enviar(anulacion, { ref: o.op_id, nombre: 'Anular ' + o.detalle }, b, $('inicio-error')); });
-      derecha.push(b);
-    } else derecha.push(elem('small', { texto: o.cerrada === 'anulacion' ? 'Anulada' : 'Resuelto' }));
-    return elem('li', {}, [elem('div', { clase: 'fila' + (o.cerrada === 'anulacion' ? ' anulada' : '') }, [
-      elem('span', {}, [elem('b', { texto: o.detalle }), elem('small', { texto: (venta ? o.medio : 'Cambio por falla') + ', ' + nombreDeDia(o.fecha) })]),
-      elem('span', { clase: 'derecha' }, derecha)])]);
+  /** Un gasto de todos los meses que todavia no se anoto. */
+  function fijo(f) {
+    var si = elem('button', { clase: 'secundario', texto: 'Sí, lo mismo' }), otro = elem('button', { clase: 'claro', texto: 'Otro monto' });
+    var error = elem('p', { clase: 'mensaje error', oculto: true });
+    si.addEventListener('click', function () { pagarFijo(f, si, error); });
+    otro.addEventListener('click', function () { anotarSalida('gasto', { detalle: f.nombre, monto: f.monto, repite: true }); });
+    return elem('div', { clase: 'cartel' }, [
+      elem('p', { texto: '¿Pagaste ' + f.nombre + ' este mes? La última vez fueron ' + plata(f.monto) + ' (' + f.medio + ').' }),
+      elem('div', { clase: 'botones' }, [si, otro]), error]);
   }
 
   function fallado(f) {
@@ -62,20 +68,13 @@
       [sin && sin + ' sin stock', l.length - sin && (l.length - sin) + ' por terminarse'].filter(Boolean).join(', ') + '.';
   }
 
-  /** Lo usa Vender para deshacer la venta recien hecha. */
-  window.anularCarga = function (op_id, nombre) {
-    mostrar('inicio');
-    enviar(anulacion, { ref: op_id, nombre: 'Anular ' + nombre }, elem('button', {}), $('inicio-error'));
-  };
-
   $('ir-vender').addEventListener('click', function () { mostrar('vender'); });
   $('ir-manguera').addEventListener('click', function () { venderManguera(); });
+  $('ir-gasto').addEventListener('click', function () { anotarSalida('gasto'); });
+  $('ir-comprar').addEventListener('click', function () { irAComprar(); });
   $('pedir-ver').addEventListener('click', function () { verParaPedir(); });
   document.addEventListener('catalogo', pintarPedir);
-  document.addEventListener('guardado', function (ev) {
-    if (ev.detail.fn === anulacion.fn) avisar('Anulado. Quedó todo como estaba.');
-    traer();
-  });
+  document.addEventListener('guardado', traer);
   document.addEventListener('actualizar', traer);
   traer();
 })();

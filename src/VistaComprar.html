@@ -1,0 +1,212 @@
+<section class="pantalla" id="comprar" data-tab="comprar" data-titulo="¿Qué compraste?" hidden>
+  <div class="carga" id="compra">
+    <div>
+      <input id="c-buscar" type="search" autocomplete="off" aria-label="Buscar lo que compraste" placeholder="Ej.: radiador gol 2012">
+      <div class="opciones"><button id="c-nuevo">Es un producto nuevo</button></div>
+      <form id="c-otro" class="tarjeta" hidden>
+        <label>¿Qué es y para qué auto?<input id="c-otro-nombre" maxlength="80" autocomplete="off"></label>
+        <p class="etiqueta">¿De qué rubro es?</p>
+        <div class="opciones" id="c-otro-rubros"></div>
+        <p class="mensaje error" id="c-otro-error" hidden></p>
+        <button class="secundario">Agregar a la compra</button>
+      </form>
+    </div>
+    <div class="carro" id="c-carro" hidden>
+      <p class="etiqueta">¿Los costos que vas a escribir son…?</p>
+      <div class="opciones" id="c-factura"></div>
+      <div id="c-renglones"></div>
+      <div class="total"><span>Total a pagar</span><b id="c-total"></b></div>
+      <label>¿A quién? (opcional)<input id="c-proveedor" maxlength="40" autocomplete="off" list="proveedores"></label>
+      <datalist id="proveedores"></datalist>
+      <p class="etiqueta">¿Cómo pagaste?</p>
+      <div class="cobro" id="c-medios"></div>
+      <p class="mensaje error" id="compra-error" hidden></p>
+      <p class="etiqueta">¿Cuándo fue?</p>
+      <div class="opciones" id="c-dias"></div>
+      <label id="c-fecha-campo" hidden>¿Qué día?<input id="c-fecha" type="date"></label>
+    </div>
+    <ul class="resultados" id="c-productos"></ul>
+  </div>
+</section>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var FACTURAS = { sin_iva: 'Sin IVA', con_iva: 'Con IVA', sin_factura: 'Sin factura' };
+  var carga = crearCarga('api_comprar');
+  var carro = [], factura = almacen.leer('factura') || 'sin_iva', rubro = '';
+  var dia = selectorDeDia($('c-dias'), $('c-fecha-campo')), repetidas = crearGuardiaDeRepetidos();
+
+  /** El costo que se muestra: lo escrito, o el de la ultima compra como figuraria en esta. */
+  function importeDe(i) {
+    if (i.importe !== undefined) return i.importe;
+    var p = i.producto_id && catalogo.buscarId(i.producto_id);
+    return p && p.ultimo ? Math.round(p.ultimo / ARRANQUE.facturas[factura].costo * 100) / 100 : '';
+  }
+
+  /**
+   * { precio, texto, marcado } si conviene cambiar el precio de venta, o null. Se mantiene
+   * el recargo que ya tenia el producto; sin precio o costo previo, el habitual.
+   */
+  function sugerencia(i) {
+    var p = i.producto_id && catalogo.buscarId(i.producto_id), costo = importeDe(i) * ARRANQUE.facturas[factura].costo;
+    if (!ARRANQUE.veCostos || !(costo > 0)) return null;
+    if (p && p.ultimo && Math.abs(costo - p.ultimo) <= p.ultimo * 0.005 && p.precio !== '') return null;
+    var recargo = p && p.ultimo && p.precio ? p.precio * 100 / precioSinRedondear(p.ultimo) - 100 : ARRANQUE.recargo;
+    var precio = precioSugerido_(costo, recargo);
+    if (p && precio === p.precio) return null;
+    return { precio: precio, marcado: !p || p.precio === '' || !!p.ultimo,
+      texto: 'Vender a ' + plata(precio) + (p && p.precio !== '' ? ' (hoy ' + plata(p.precio) + ')' : '') };
+  }
+
+  /** Costo sin IVA -> con IVA, para sacar el recargo que tiene un precio. */
+  function precioSinRedondear(costo) { return costo / ARRANQUE.facturas.con_iva.costo; }
+
+  function sumar(item) {
+    var igual = carro.find(function (i) { return item.producto_id && i.producto_id === item.producto_id; });
+    if (igual) igual.cantidad++; else carro.push(Object.assign({ cantidad: 1 }, item));
+    $('c-buscar').value = '';
+    pintar();
+    arriba();
+  }
+
+  function sumarProducto(p) { sumar({ producto_id: p.id, detalle: p.nombre }); }
+
+  function pintar() {
+    pintarLista();
+    pintarCarro();
+  }
+
+  /** Primero lo que hacia falta: es lo que mas probablemente haya llegado. */
+  function pintarLista() {
+    var texto = $('c-buscar').value;
+    $('compra').classList.toggle('buscando', !!texto);
+    var l = buscar(catalogo.productos, texto).slice();
+    if (!texto) l.sort(function (a, b) { return (b.stock <= b.minimo) - (a.stock <= a.minimo); });
+    $('c-productos').replaceChildren.apply($('c-productos'), l.length || !catalogo.listo ? l.map(function (p) { return filaProducto(p, sumarProducto); })
+      : [elem('li', { clase: 'vacio', texto: 'No encontré nada con eso. Si no está cargado, tocá «Es un producto nuevo».' })]);
+  }
+
+  function pintarCarro() {
+    $('c-carro').hidden = !carro.length;
+    pintarOpciones($('c-factura'), Object.keys(FACTURAS).map(function (k) { return FACTURAS[k]; }), FACTURAS[factura], function (t) {
+      factura = Object.keys(FACTURAS).find(function (k) { return FACTURAS[k] === t; });
+      pintarCarro();
+    });
+    $('c-renglones').replaceChildren.apply($('c-renglones'), carro.map(renglon));
+    pintarTotal();
+    mostrarError($('compra-error'), '');
+  }
+
+  function renglon(i) {
+    var usar = elem('input', {}), texto = elem('span', {});
+    usar.type = 'checkbox';
+    var opcion = elem('label', { clase: 'marca', oculto: true }, [usar, texto]);
+    function revisar() {
+      var s = sugerencia(i);
+      opcion.hidden = !s;
+      if (s) {
+        texto.textContent = s.texto;
+        usar.checked = i.usar === undefined ? s.marcado : i.usar;
+      }
+      pintarTotal();
+    }
+    usar.addEventListener('change', function () { i.usar = usar.checked; });
+    var r = renglonDeCarro({ carro: carro, item: i, campo: 'importe', etiqueta: 'Costo de cada uno', valor: importeDe(i),
+      ayuda: 'Cuántos, y cuánto costó cada uno',
+      alDibujar: pintarCarro, alEscribir: revisar, debajo: [opcion] });
+    revisar();
+    return r;
+  }
+
+  function pintarTotal() {
+    var suma = carro.reduce(function (s, i) { return s + i.cantidad * importeDe(i); }, 0);
+    pintarSuma($('c-total'), carro.some(function (i) { return importeDe(i) === ''; }) ? NaN : suma * ARRANQUE.facturas[factura].pago);
+  }
+
+  function renglonParaGuardar(i) {
+    var item = i.producto_id ? { producto_id: i.producto_id } : { nombre: i.detalle, rubro: i.rubro };
+    var s = sugerencia(i);
+    item.cantidad = i.cantidad;
+    item.importe = importeDe(i);
+    if (s && (i.usar === undefined ? s.marcado : i.usar)) item.precio = s.precio;
+    return item;
+  }
+
+  function comprar(medio, boton) {
+    var mal = carro.find(function (i) { return !(i.cantidad >= 1) || !(importeDe(i) > 0); });
+    if (mal) return mostrarError($('compra-error'), 'Revisá ' + (mal.cantidad >= 1 ? 'el costo' : 'la cantidad') + ' de «' + mal.detalle + '».');
+    var fecha = dia.fecha();
+    if (fecha === null) return mostrarError($('compra-error'), 'Elegí qué día fue.');
+    var datos = { fecha: fecha, medio: medio, proveedor: $('c-proveedor').value.trim(), factura: factura,
+      nombre: carro.map(function (i) { return i.detalle; }).join(' + '), items: carro.map(renglonParaGuardar) };
+    if (repetidas.esRepetida(datos)) {
+      return mostrarError($('compra-error'), 'Recién cargaste una compra igual. Si es otra, tocá ' + medio + ' de nuevo.');
+    }
+    enviar(carga, datos, boton, $('compra-error'));
+  }
+
+  function alComprar(datos, r) {
+    repetidas.guardada(datos);
+    almacen.poner('factura', datos.factura);
+    if (datos.proveedor) almacen.poner('factura:' + datos.proveedor, datos.factura);
+    carro = [];
+    dia.poner('');
+    $('c-proveedor').value = '';
+    pintar();
+    volver('inicio');
+    avisar('Compra guardada: ' + plata(r.total) + '. ' + (r.unidades === 1 ? 'Entró 1 unidad' : 'Entraron ' + r.unidades + ' unidades') + ' al stock.',
+      { texto: 'Deshacer', alTocar: function () { anularCarga(r.op_id, datos.nombre); } });
+  }
+
+  function pintarRubros() {
+    pintarOpciones($('c-otro-rubros'), ARRANQUE.rubros, rubro, function (r) { rubro = r; pintarRubros(); });
+  }
+
+  corregir.compra = function (m) {
+    factura = m.carga.factura;
+    carro = m.carga.items.map(function (i) { return Object.assign({}, i); });
+    $('c-proveedor').value = m.carga.proveedor;
+    $('c-buscar').value = '';
+    dia.poner(m.fecha);
+    pintar();
+    mostrar('comprar');
+  };
+
+  window.irAComprar = function () { mostrar('comprar'); };
+
+  botonesDeMedios($('c-medios'), comprar);
+  $('c-buscar').addEventListener('input', pintarLista);
+  $('c-proveedor').addEventListener('change', function () {
+    var recordada = almacen.leer('factura:' + $('c-proveedor').value.trim());
+    if (recordada) { factura = recordada; pintarCarro(); }
+  });
+  $('c-nuevo').addEventListener('click', function () {
+    $('c-otro').hidden = !$('c-otro').hidden;
+    if (!$('c-otro').hidden) { $('c-otro-nombre').value = $('c-buscar').value; pintarRubros(); $('c-otro-nombre').focus(); }
+  });
+  $('c-otro').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var nombre = $('c-otro-nombre').value.trim();
+    if (!nombre || !rubro) { mostrarError($('c-otro-error'), 'Escribí qué es y elegí el rubro.'); return; }
+    $('c-otro').hidden = true;
+    mostrarError($('c-otro-error'), '');
+    sumar({ detalle: nombre, rubro: rubro });
+  });
+  document.addEventListener('catalogo', function () {
+    pintarLista();
+    // Los costos pueden haber cambiado; redibujar mientras se escribe haria perder el campo.
+    if (!$('c-carro').contains(document.activeElement)) pintarCarro();
+  });
+  document.addEventListener('inicio', function (ev) {
+    $('proveedores').replaceChildren.apply($('proveedores'), ev.detail.proveedores.map(function (p) {
+      var o = elem('option', {});
+      o.value = p;
+      return o;
+    }));
+  });
+  document.addEventListener('guardado', function (ev) { if (ev.detail.fn === carga.fn) alComprar(ev.detail.datos, ev.detail.respuesta); });
+  resumir('comprar', 'Tocá todo lo que llegó, con su cantidad y su costo');
+  pintar();
+})();
+</script>

@@ -8,6 +8,8 @@
 <?!= incluir_('Comun') ?>
 <?!= incluir_('Textos') ?>
 <?!= incluir_('Catalogo') ?>
+<?!= incluir_('Carrito') ?>
+<?!= incluir_('Movimientos') ?>
 <?!= incluirFuncion_(precioSugerido_) ?>
 <script>var ARRANQUE = <?!= arranque ?>;</script>
 </head>
@@ -22,6 +24,9 @@
 </div>
 <?!= incluir_('VistaInicio') ?>
 <?!= incluir_('VistaVender') ?>
+<?!= incluir_('VistaComprar') ?>
+<?!= incluir_('VistaGasto') ?>
+<?!= incluir_('VistaPlata') ?>
 <?!= incluir_('VistaStock') ?>
 <?!= incluir_('VistaProducto') ?>
 <?!= incluir_('VistaAutoprueba') ?>
@@ -30,12 +35,15 @@
 <nav aria-label="Secciones">
   <button data-ir="inicio" id="tab-inicio"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg>Inicio</button>
   <button data-ir="vender" id="tab-vender"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Vender</button>
+  <button data-ir="comprar" id="tab-comprar"><svg viewBox="0 0 24 24"><path d="M3 4h3l2.5 11h9.5l2-8H7M10 20h.01M17 20h.01"/></svg>Comprar</button>
   <button data-ir="lista" id="tab-stock"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg>Stock</button>
+  <button data-ir="plata" id="tab-plata"><svg viewBox="0 0 24 24"><path d="M7 20V5M3 9l4-4 4 4M17 4v15M13 15l4 4 4-4"/></svg>Plata</button>
 </nav>
 <script>
 (function () {
   'use strict';
   document.getElementById('etiqueta-prueba').hidden = ARRANQUE.destino !== 'prueba';
+  document.getElementById('tab-plata').hidden = !ARRANQUE.veCostos;
   document.querySelectorAll('nav button').forEach(function (b) {
     b.addEventListener('click', function () { mostrar(b.dataset.ir); });
   });

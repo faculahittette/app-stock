@@ -1,0 +1,86 @@
+<script>
+/* Lo que comparten las cargas con renglones y medios de pago: Vender, Comprar y Gasté. */
+
+/** Una carga igual a otra dentro de este rato probablemente sea la misma cargada dos veces. */
+var RATO_MS = 60000;
+
+/**
+ * Pide un segundo toque si `datos` es igual a lo recien guardado: el op_id no lo
+ * cubre porque es una carga nueva.
+ */
+function crearGuardiaDeRepetidos() {
+  var anterior = { clave: '', cuando: 0 };
+  return {
+    esRepetida: function (datos) {
+      if (JSON.stringify(datos) !== anterior.clave || Date.now() - anterior.cuando >= RATO_MS) return false;
+      anterior.cuando = 0;      // el segundo toque la guarda
+      return true;
+    },
+    guardada: function (datos) { anterior = { clave: JSON.stringify(datos), cuando: Date.now() }; }
+  };
+}
+
+function botonesDeMedios(caja, alElegir) {
+  caja.replaceChildren.apply(caja, ARRANQUE.medios.map(function (m) {
+    var b = elem('button', { texto: m });
+    b.type = 'button';
+    b.addEventListener('click', function () { alElegir(m, b); });
+    return b;
+  }));
+}
+
+/**
+ * «¿Cuándo fue?»: hoy, ayer u otro dia. `campo` es el <label> con el input de fecha.
+ * fecha() -> '' (hoy), 'YYYY-MM-DD' o null si falta elegirla. poner(fecha) la fija.
+ */
+function selectorDeDia(caja, campo) {
+  var HOY = 'Hoy', AYER = 'Ayer', OTRO = 'Otro día';
+  var input = campo.querySelector('input'), dia = HOY;
+  function pintar() {
+    pintarOpciones(caja, [HOY, AYER, OTRO], dia, function (d) { dia = d; pintar(); });
+    campo.hidden = dia !== OTRO;
+  }
+  input.max = diaLocal(0);
+  pintar();
+  return {
+    fecha: function () { return dia === HOY ? '' : dia === AYER ? diaLocal(-1) : input.value || null; },
+    poner: function (fecha) {
+      dia = !fecha || fecha === diaLocal(0) ? HOY : fecha === diaLocal(-1) ? AYER : OTRO;
+      input.value = dia === OTRO ? fecha : '';
+      pintar();
+    }
+  };
+}
+
+/**
+ * Renglon de un carro: nombre, − cantidad + e importe. Al escribir se cambia el dato
+ * sin volver a dibujar: si no, se pierde el teclado o el toque siguiente.
+ * o: { carro, item, campo ('precio' | 'importe'), etiqueta, valor, ayuda, alDibujar, alEscribir, debajo }
+ */
+function renglonDeCarro(o) {
+  var i = o.item, cantidad = elem('input', { clase: 'cantidad' }), monto = elem('input', { clase: o.campo });
+  var menos = elem('button', { texto: '−' }), mas = elem('button', { texto: '+' });
+  function cambiar(n) {
+    return function () {
+      i.cantidad = (i.cantidad || 0) + n;
+      if (i.cantidad < 1) o.carro.splice(o.carro.indexOf(i), 1);
+      o.alDibujar();
+    };
+  }
+  cantidad.inputMode = 'numeric'; cantidad.maxLength = 4; cantidad.value = i.cantidad;
+  cantidad.setAttribute('aria-label', 'Cantidad de ' + i.detalle);
+  monto.inputMode = 'decimal'; monto.value = o.valor === '' ? '' : plata(o.valor); monto.placeholder = o.etiqueta;
+  monto.setAttribute('aria-label', o.etiqueta + ' de ' + i.detalle);
+  menos.setAttribute('aria-label', 'Uno menos'); mas.setAttribute('aria-label', 'Uno más');
+  cantidad.addEventListener('input', function () { i.cantidad = numeroDe(cantidad.value); o.alEscribir(); });
+  monto.addEventListener('input', function () { i[o.campo] = numeroDe(monto.value); o.alEscribir(); });
+  [cantidad, monto].forEach(function (c) { c.addEventListener('focus', function () { c.select(); }); });
+  menos.addEventListener('click', cambiar(-1));
+  mas.addEventListener('click', cambiar(1));
+  var nombre = elem('p', { texto: i.detalle }, o.ayuda ? [elem('small', { texto: o.ayuda })] : []);
+  return elem('div', { clase: 'renglon' }, [nombre, elem('div', { clase: 'paso' }, [menos, cantidad, mas, monto])].concat(o.debajo || []));
+}
+
+/** Muestra el total del carro; '…' mientras haya algo sin entender. */
+function pintarSuma(el, suma) { el.textContent = suma === suma ? plata(Math.round(suma * 100) / 100) : '…'; }
+</script>

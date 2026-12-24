@@ -28,9 +28,13 @@ function api_guardarProducto(datos) {
         const filas = filas_(HOJAS.PRODUCTOS);
         if (campos.activo) controlarRepetido_(campos, id, filas);
         const nuevo = id || d.op_id;
+        const anterior = id && buscarProducto_(filas, id);
+        // Un costo cambiado a mano tambien es el que se usa para sugerir el precio.
+        const cambios = 'costo' in campos && (!anterior || anterior.fila.costo !== campos.costo)
+          ? Object.assign({ ultimo_costo: campos.costo }, campos) : campos;
         const pedidos = id
-          ? pedidosActualizar_(HOJAS.PRODUCTOS, buscarProducto_(filas, id).n, campos)
-          : [pedidoAgregar_(HOJAS.PRODUCTOS, [Object.assign({ id: nuevo }, campos)])];
+          ? pedidosActualizar_(HOJAS.PRODUCTOS, anterior.n, cambios)
+          : [pedidoAgregar_(HOJAS.PRODUCTOS, [Object.assign({ id: nuevo }, cambios)])];
         return {
           pedidos: pedidos.concat(pedidosStock_({ op_id: d.op_id, fecha: fecha, producto_id: nuevo, cantidad: stock,
             motivo: 'conteo', costo: campos.costo, usuario: usuario.mail })),
@@ -44,7 +48,10 @@ function api_guardarProducto(datos) {
 function productoPara_(usuario, p, stock) {
   const v = { id: p.id, rubro: p.rubro, nombre: p.nombre, autos: p.autos, codigo: p.codigo, marca: p.marca,
     precio: p.precio, minimo: p.minimo, stock: stock, pedido: pedidoVigente_(p.pedido, hoy_()) };
-  if (veCostos_(usuario)) v.costo = p.costo;
+  if (veCostos_(usuario)) {
+    v.costo = p.costo;
+    v.ultimo = p.ultimo_costo === '' ? p.costo : p.ultimo_costo;
+  }
   return v;
 }
 

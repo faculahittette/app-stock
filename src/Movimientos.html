@@ -1,0 +1,54 @@
+<script>
+/*
+ * Una carga ya guardada, igual en Inicio y en Plata: se ve, se anula y se corrige.
+ * Corregir es anular y volver a llenar el formulario: cada pantalla registra en
+ * `corregir` como se llena el suyo.
+ */
+var NOMBRE_DE_TIPO = { venta: 'Venta', compra: 'Compra', gasto: 'Gasto', retiro: 'Retiro', iva: 'IVA', caja: 'Caja', falla: 'Cambio por falla' };
+var corregir = {};
+var anulacion = crearCarga('api_anular');
+
+/** '− $ 500' */
+function conSigno(n) { return (n < 0 ? '− ' : '') + plata(Math.abs(n)); }
+
+/** `m` como lo manda el servidor; `error`: donde mostrar un rechazo. */
+function filaMovimiento(m, error) {
+  var tipo = m.tipo === 'venta' ? '' : NOMBRE_DE_TIPO[m.tipo];
+  var importe = m.tipo === 'falla' ? 'Sin cobrar' : m.monto === undefined ? '' : m.tipo === 'venta' ? plata(m.monto) : conSigno(m.monto);
+  var derecha = [elem('b', { texto: importe })];
+
+  function boton(texto, pregunta, datos) {
+    var b = elem('button', { clase: 'anular', texto: texto });
+    conConfirmacion(b, pregunta, function () {
+      enviar(anulacion, Object.assign({ ref: m.op_id, nombre: texto + ' ' + m.detalle }, datos), b, error);
+    });
+    return b;
+  }
+
+  if (m.cerrada) derecha.push(elem('small', { texto: m.cerrada === 'anulacion' ? 'Anulada' : 'Resuelto' }));
+  else {
+    var botones = [boton('Anular', '¿Anular?')];
+    // El importe no viaja a quien no ve costos: tampoco lo que hace falta para corregir.
+    if (corregir[m.tipo] && m.monto !== undefined) botones.unshift(boton('Corregir', '¿Corregir?', { corregir: m }));
+    derecha.push(elem('span', { clase: 'acciones' }, botones));
+  }
+  return elem('li', {}, [elem('div', { clase: 'fila' + (m.cerrada === 'anulacion' ? ' anulada' : '') }, [
+    elem('span', {}, [elem('b', { texto: m.detalle }),
+      elem('small', { texto: [tipo, m.medio, nombreDeDia(m.fecha)].filter(Boolean).join(', ') })]),
+    elem('span', { clase: 'derecha' }, derecha)])]);
+}
+
+/** Para «Deshacer», apenas se guardo algo. */
+function anularCarga(op_id, nombre) {
+  mostrar('inicio');
+  enviar(anulacion, { ref: op_id, nombre: 'Anular ' + nombre }, elem('button', {}), document.getElementById('inicio-error'));
+}
+
+document.addEventListener('guardado', function (ev) {
+  if (ev.detail.fn !== anulacion.fn) return;
+  var m = ev.detail.datos.corregir;
+  if (!m) { avisar('Anulado. Quedó todo como estaba.'); return; }
+  corregir[m.tipo](m);
+  avisar('Anulé la anterior. Cambiá lo que haga falta y guardala de nuevo.');
+});
+</script>

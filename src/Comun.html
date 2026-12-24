@@ -178,6 +178,7 @@ function pintarPantalla(id) {
   document.getElementById('titulo').textContent = s.dataset.titulo;
   pintarResumen();
   arriba();
+  document.dispatchEvent(new CustomEvent('pantalla', { detail: id }));
 }
 
 /** Renglon chico debajo del titulo; cada pestaña tiene el suyo. */

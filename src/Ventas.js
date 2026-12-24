@@ -10,7 +10,7 @@ const RENGLONES_MAXIMO = 50;
 function api_vender(datos) {
   return api_('api_vender', PERMISOS.TODOS, function(usuario) {
     const d = datos || {}, fecha = diaDeCarga_(d.fecha), items = itemsDeVenta_(d.items);
-    if (MEDIOS.indexOf(d.medio) === -1) throw errorDeUso_('Elegí cómo te pagaron.');
+    revisarMedio_(d.medio, 'Elegí cómo te pagaron.');
     const total = centavos_(items.reduce(function(s, i) { return s + i.cantidad * i.precio; }, 0));
     return registrarOperacion_(
       { op_id: d.op_id, tipo: 'venta', fecha: fecha, usuario: usuario, datos: { fecha: d.fecha || '', medio: d.medio, items: items } },
@@ -46,6 +46,8 @@ function armarVenta_(venta, items) {
   };
 }
 
+function revisarMedio_(medio, mensaje) { if (MEDIOS.indexOf(medio) === -1) throw errorDeUso_(mensaje); }
+
 /** '2 × Radiador + Arreglo de manguera'. Pura. */
 function detalleDe_(renglones) {
   return renglones.map(function(r) { return (r.cantidad > 1 ? r.cantidad + ' × ' : '') + r.detalle; }).join(' + ');
@@ -65,11 +67,4 @@ function itemsDeVenta_(items) {
     if (!detalle) throw errorDeUso_('Escribí qué vendiste.');
     return { detalle: detalle, cantidad: cantidad, precio: precio, servicio: i.servicio === true };
   });
-}
-
-/** Dia elegido, o hoy. No admite dias que todavia no llegaron. */
-function diaDeCarga_(fecha) {
-  if (!fecha) return hoy_();
-  if (!esDia_(fecha) || fecha > hoy_()) throw errorDeUso_('Revisá la fecha: tiene que ser de hoy o de un día anterior.');
-  return fecha;
 }

@@ -48,7 +48,10 @@ test('superficie: si se le ocultan los costos al empleado, ninguna api_* se los 
   const pedidos = {
     api_vender: venta, api_anular: { ref: 'venta-del-dueno' }, api_cambiarFallado: { producto_id: 'producto-1' },
     api_resolverFalla: { ref: 'falla-del-dueno', repuesto: true }, api_marcarPedido: { producto_id: 'producto-1' },
-    api_guardarProducto: { ...alta, id: 'producto-1' }, api_ajustarStock: { producto_id: 'producto-1', motivo: 'conteo', cantidad: 9 } };
+    api_guardarProducto: { ...alta, id: 'producto-1' }, api_ajustarStock: { producto_id: 'producto-1', motivo: 'conteo', cantidad: 9 },
+    api_comprar: { medio: 'Efectivo', factura: 'con_iva', items: [{ producto_id: 'producto-1', cantidad: 1, importe: 7 }] },
+    api_anotarSalida: { tipo: 'gasto', detalle: 'Luz', monto: 5, medio: 'Efectivo' }, api_dejarDeRepetir: { nombre: 'Luz' },
+    api_contarCaja: { contado: 100 } };
   const permitidas = [];
   for (const n of publicas().filter((x) => x.startsWith('api_'))) {
     const r = app.gas[n]({ op_id: 'hijo-' + n.slice(4, 12), ...pedidos[n] });
@@ -56,6 +59,6 @@ test('superficie: si se le ocultan los costos al empleado, ninguna api_* se los 
     assert.doesNotMatch(JSON.stringify(r), /costo|777123/i, n);
   }
   // Una api_* nueva necesita datos validos en `pedidos`: si no, no se prueba lo que responde.
-  assert.deepEqual(permitidas, publicas().filter((x) => x.startsWith('api_') && x !== 'api_autoprueba'));
+  assert.deepEqual(permitidas, publicas().filter((x) => x.startsWith('api_') && !['api_autoprueba', 'api_plata'].includes(x)));
   assert.doesNotMatch(app.gas.doGet().getContent(), /777123/);
 });

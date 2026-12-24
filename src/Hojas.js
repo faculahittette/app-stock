@@ -19,7 +19,7 @@ const HOJAS = {
   // 1002 fue la hoja de prueba de la etapa 1: no reusar ese id.
   PRODUCTOS: {
     id: 1003, nombre: 'productos',
-    columnas: ['id', 'rubro', 'nombre', 'autos', 'codigo', 'marca', 'costo', 'precio', 'minimo', 'activo', 'pedido']
+    columnas: ['id', 'rubro', 'nombre', 'autos', 'codigo', 'marca', 'costo', 'precio', 'minimo', 'activo', 'pedido', 'ultimo_costo']
   },
   // El stock de un producto es la suma de `cantidad`: no se guarda en otro lado.
   STOCK_MOV: {
@@ -36,6 +36,17 @@ const HOJAS = {
   ITEMS: {
     id: 1006, nombre: 'items',
     columnas: ['op_id', 'fecha', 'producto_id', 'detalle', 'cantidad', 'precio', 'costo', 'iva']
+  },
+  // Renglones de cada compra. `costo` sin IVA; `importe` como figura en la factura (ver facturas_).
+  // `antes` y `despues`: la ficha del producto, para poder anular.
+  COMPRAS: {
+    id: 1007, nombre: 'compras',
+    columnas: ['op_id', 'fecha', 'producto_id', 'detalle', 'cantidad', 'costo', 'importe', 'factura', 'proveedor', 'antes', 'despues']
+  },
+  // Gastos que se pagan todos los meses: la app pregunta por los que faltan.
+  GASTOS_FIJOS: {
+    id: 1008, nombre: 'gastos_fijos',
+    columnas: ['nombre', 'activo']
   }
 };
 

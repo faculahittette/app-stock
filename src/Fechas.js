@@ -26,3 +26,10 @@ function periodoDe_(dia) {
   if (!esDia_(dia)) throw errorDeUso_('La fecha no es válida: ' + dia);
   return dia.slice(0, 7);
 }
+
+/** Dia elegido en una carga, o hoy. No admite dias que todavia no llegaron. */
+function diaDeCarga_(fecha) {
+  if (!fecha) return hoy_();
+  if (!esDia_(fecha) || fecha > hoy_()) throw errorDeUso_('Revisá la fecha: tiene que ser de hoy o de un día anterior.');
+  return fecha;
+}
