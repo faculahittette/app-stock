@@ -43,7 +43,7 @@ function api_guardarProducto(datos) {
 /** Lo que ve cada rol. Unico lugar que arma un producto para una respuesta. */
 function productoPara_(usuario, p, stock) {
   const v = { id: p.id, rubro: p.rubro, nombre: p.nombre, autos: p.autos, codigo: p.codigo, marca: p.marca,
-    precio: p.precio, minimo: p.minimo, stock: stock };
+    precio: p.precio, minimo: p.minimo, stock: stock, pedido: pedidoVigente_(p.pedido, hoy_()) };
   if (veCostos_(usuario)) v.costo = p.costo;
   return v;
 }
@@ -71,8 +71,11 @@ function numero_(v, que, opciones) {
   if (typeof v !== 'number' || !isFinite(v) || v < 0 || v > opciones.max || (opciones.entero && v % 1 !== 0)) {
     throw errorDeUso_('Revisá ' + que + ': no es un número válido.');
   }
-  return Math.round(v * 100) / 100;
+  return centavos_(v);
 }
+
+/** Redondea a centavos. Pura. */
+function centavos_(n) { return Math.round(n * 100) / 100; }
 
 function buscarProducto_(filas, id) {
   const f = filas.filter(function(x) { return x.fila.id === id; })[0];

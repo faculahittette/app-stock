@@ -1,0 +1,51 @@
+<script>
+/* Los productos, compartidos por todas las pantallas. Emite 'catalogo' cuando cambian. */
+
+var catalogo = (function () {
+  'use strict';
+  var pedido = 0;
+  var c = {
+    productos: [],
+    listo: false,      // false hasta la primera respuesta: vacio no quiere decir que no haya
+    buscarId: function (id) { return c.productos.find(function (p) { return p.id === id; }); },
+    traer: function () {
+      var turno = ++pedido, error = document.getElementById('catalogo-error');
+      return pedir('api_productos').then(function (r) {
+        if (turno !== pedido) return;          // ya se pidio de nuevo: esta respuesta es vieja
+        error.hidden = true;
+        c.productos = r.productos;
+        c.listo = true;
+        c.productos.forEach(function (p) { p.indice = indiceDe(p); });
+        c.productos.sort(function (a, b) { return a.nombre.localeCompare(b.nombre) || a.autos.localeCompare(b.autos); });
+        document.dispatchEvent(new CustomEvent('catalogo'));
+      }, function (e) {
+        if (turno !== pedido) return;
+        document.getElementById('catalogo-error-texto').textContent = 'No pude traer los productos. ' + e.message;
+        error.hidden = false;
+      });
+    }
+  };
+  return c;
+})();
+
+function cuantos(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios); }
+
+/** Hay que reponerlo y todavia no se pidio. */
+function faltaPedir(p) { return p.stock <= p.minimo && !p.pedido; }
+
+function descripcion(p) { return [p.autos, p.marca].filter(Boolean).join('. '); }
+
+function cuantoHay(p) {
+  return p.stock > 0 ? elem('span', { clase: 'hay', texto: 'Hay ' + p.stock }) : elem('span', { clase: 'no-hay', texto: 'No hay' });
+}
+
+/** Renglon de producto para tocar, igual en Vender y en Stock. */
+function filaProducto(p, alTocar) {
+  var b = elem('button', { clase: 'fila' }, [
+    elem('span', {}, [elem('b', { texto: p.nombre }), elem('small', { texto: descripcion(p) })]),
+    elem('span', { clase: 'derecha' }, [elem('b', { texto: p.precio === '' ? 'Sin precio' : plata(p.precio) }), cuantoHay(p)])
+  ]);
+  b.addEventListener('click', function () { alTocar(p); });
+  return elem('li', {}, [b]);
+}
+</script>

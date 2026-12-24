@@ -79,7 +79,7 @@ test('hojas: cada hoja tiene id, nombre y columnas únicos', () => {
 test('autoprueba: pasa entera en prueba, y no corre en la app real', () => {
   const prueba = cargarProyecto({ destino: 'prueba' }).comoUsuario('admin@test.com');
   const r = plano(prueba.gas.api_autoprueba());
-  assert.equal(r.pruebas.length, 4);
+  assert.equal(r.pruebas.length, 5);
   assert.deepEqual(r.pruebas.filter((p) => !p.paso), []);
   const real = cargarProyecto({ destino: 'main' }).comoUsuario('admin@test.com');
   assert.match(real.gas.api_autoprueba().error, /solo corre en la app de prueba/);
@@ -94,4 +94,14 @@ test('hojas: actualizar cambia solo esas columnas de ese renglón, aunque haya r
   app.gas.aplicar_(app.gas.pedidosActualizar_(PRODUCTOS, n, { nombre: 'nuevo', autos: '' }));
   assert.deepEqual(app.filas('productos'), [['a', 'Otros', 'uno'], [], ['b', 'Otros', 'nuevo', '']]);
   assert.throws(() => app.gas.pedidosActualizar_(PRODUCTOS, n, { precioo: 1 }), /no tiene la columna precioo/);
+});
+
+test('hojas: una columna nueva se agrega sola a la hoja que ya existe, sin tocar los datos', () => {
+  const app = cargarProyecto();
+  app.gas.api_guardarProducto({ op_id: '12345678', rubro: 'Otros', nombre: 'x' });
+  const hoja = app.planilla.hoja('productos'), completas = [...hoja.filas[0]];
+  hoja.filas = hoja.filas.map((f) => f.slice(0, completas.length - 1));   // como quedo con la version anterior
+  app.props.setProperty('ESQUEMA', '');
+  assert.equal(app.gas.api_productos().productos.length, 1);
+  assert.deepEqual([...app.planilla.hoja('productos').filas[0]], completas);
 });

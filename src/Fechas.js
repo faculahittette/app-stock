@@ -18,6 +18,9 @@ function esDia_(s) {
   return d.toISOString().slice(0, 10) === m[0];
 }
 
+/** Dias de `desde` a `hasta`. Pura. */
+function diasEntre_(desde, hasta) { return Math.round((Date.parse(hasta) - Date.parse(desde)) / 86400000); }
+
 /** Mes al que pertenece un dia. Pura. */
 function periodoDe_(dia) {
   if (!esDia_(dia)) throw errorDeUso_('La fecha no es válida: ' + dia);

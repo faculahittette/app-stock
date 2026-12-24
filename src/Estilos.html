@@ -19,7 +19,7 @@ header p { margin-top: 4px; opacity: .85; }
 h1, h2, dd { font-family: 'Barlow Semi Condensed', Barlow, system-ui, sans-serif; font-weight: 700; line-height: 1.1; }
 h1 { font-size: 32px; }
 h2 { font-size: 26px; margin: 12px 0 8px; }
-main { max-width: 800px; margin: auto; padding: 16px 16px 90px; }
+main { max-width: 800px; margin: auto; padding: 16px 16px 120px; }
 label, .etiqueta { display: block; margin: 16px 0 0; font-weight: 600; }
 input { display: block; width: 100%; height: 56px; margin: 6px 0 0; padding: 0 14px; font: inherit; font-size: 20px; font-weight: 500;
   color: inherit; background: var(--fondo); border: 2px solid var(--linea); border-radius: 12px; }
@@ -64,7 +64,46 @@ summary { min-height: 52px; padding: 13px 0; font-weight: 600; cursor: pointer; 
 .mensaje.error { background: var(--aviso); color: var(--error); font-weight: 600; }
 .cartel { background: var(--aviso); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
 .cartel p { margin: 0; font-weight: 600; }
-#aviso { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(100% - 24px, 520px); margin: 0;
-  padding: 16px 18px; border-radius: 14px; background: #0c2329; color: #fff; font-weight: 600; border: 1px solid #47606a; }
+#aviso { position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%); width: min(100% - 24px, 520px); margin: 0; z-index: 2;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 18px; border-radius: 14px; background: #0c2329; color: #fff; font-weight: 600; border: 1px solid #47606a; }
+#aviso button { width: auto; flex: none; min-height: 48px; background: #fff; color: #0c2329; }
+nav { position: fixed; inset: auto 0 0; z-index: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  padding: 6px max(4px, calc(50vw - 300px)); background: var(--fondo); border-top: 1px solid var(--linea); }
+nav button { min-height: 64px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: none; color: var(--texto-2); font-size: 16px; font-weight: 500; }
+nav [aria-current] { color: var(--error); font-weight: 700; }
+svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.grande { min-height: 150px; padding: 18px; border-radius: 14px; text-align: left; font: 700 40px/1 'Barlow Semi Condensed', Barlow, system-ui, sans-serif; }
+.grande small, .mediano small { margin-top: 6px; font: 500 16px/1.25 Barlow, system-ui, sans-serif; color: inherit; }
+.mediano { min-height: 84px; margin-top: 12px; padding: 14px 18px; border-radius: 14px; text-align: left; font-size: 22px; background: var(--base); }
+.tarjeta { background: var(--suave); border-radius: 14px; padding: 16px; margin-top: 16px; }
+.tarjeta p { margin: 0; }
+.corto { width: auto; min-height: 48px; padding: 0 16px; flex: none; }
+.anular { width: auto; min-height: 44px; padding: 0; background: none; color: var(--error); font-weight: 600; }
+.anulada { opacity: .65; }
+.anulada b:first-child { text-decoration: line-through; }
+.venta { display: flex; flex-direction: column; }
+.venta .carro { order: 2; background: var(--suave); border-radius: 16px; padding: 16px; margin-top: 16px; }
+.venta .resultados { order: 3; }
+.venta.buscando .resultados { order: 1; }
+.renglon { border-bottom: 1px solid var(--linea); padding: 12px 0; }
+.renglon p:first-child { margin: 0; font-weight: 600; }
+.renglon .paso { justify-content: space-between; }
+.renglon .paso button { width: 48px; min-height: 48px; background: var(--fondo); border: 2px solid var(--linea); }
+.renglon .paso input { height: 48px; padding: 0 8px; }
+.renglon .cantidad { flex: 0 0 60px; }
+.renglon .precio { flex: 0 1 150px; margin-left: auto; text-align: right; }
+.total { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 0 4px; }
+.total b { font: 700 38px/1.1 'Barlow Semi Condensed', Barlow, system-ui, sans-serif; }
+.cobro { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cobro button { min-height: 64px; padding: 4px 8px; }
 .prueba { margin: 0; padding: 6px 16px; background: var(--aviso); font-weight: 600; }
+@media (min-width: 900px) {
+  body:has(#vender:not([hidden])) :is(main, header > *) { max-width: 1080px; }
+  .venta, .venta.buscando { display: grid; grid-template: 'buscar carro' auto 'lista carro' 1fr / minmax(0, 1fr) 420px; gap: 0 28px; align-items: start; }
+  .venta > :first-child { grid-area: buscar; }
+  .venta .carro { grid-area: carro; margin-top: 6px; }
+  .venta .resultados { grid-area: lista; }
+}
 </style>

@@ -73,5 +73,22 @@ const AUTOPRUEBAS = [
     hecho(api_guardarProducto(Object.assign({}, datos, { op_id: Utilities.getUuid(), id: id, activo: false })));
     const p = leer_(HOJAS.PRODUCTOS).filter(function(x) { return x.id === id; })[0];
     comprobar_(p.activo === false && p.precio === 1000.5, 'no se actualizo la fila');
+  } },
+  { nombre: 'Una venta descuenta, y anularla deja todo como estaba', fn: function() {
+    const id = Utilities.getUuid(), venta = Utilities.getUuid();
+    const hecho = function(r) { comprobar_(r.ok, r.error); };
+    const suma = function(hoja, campo) {
+      return leer_(hoja).reduce(function(s, f) { return s + Number(f[campo]); }, 0);
+    };
+    const plata = suma(HOJAS.LIBRO, 'monto'), renglones = suma(HOJAS.ITEMS, 'cantidad');
+    const datos = { op_id: id, rubro: RUBROS[0], nombre: 'Autoprueba ' + id.slice(0, 8), stock: 3 };
+    hecho(api_guardarProducto(datos));
+    hecho(api_vender({ op_id: venta, medio: MEDIOS[0], items: [{ producto_id: id, cantidad: 2, precio: 1000 }] }));
+    comprobar_(stockPorProducto_()[id] === 1, 'la venta no desconto');
+    comprobar_(suma(HOJAS.LIBRO, 'monto') === plata + 2000, 'la venta no sumo la plata');
+    hecho(api_anular({ op_id: Utilities.getUuid(), ref: venta }));
+    comprobar_(stockPorProducto_()[id] === 3, 'anular no devolvio el stock');
+    comprobar_(suma(HOJAS.LIBRO, 'monto') === plata && suma(HOJAS.ITEMS, 'cantidad') === renglones, 'anular no dejo todo como estaba');
+    hecho(api_guardarProducto(Object.assign({}, datos, { op_id: Utilities.getUuid(), id: id, activo: false })));
   } }
 ];

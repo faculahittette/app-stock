@@ -89,7 +89,7 @@ var cargas = [];
 
 /**
  * Guarda desde una pantalla: bloquea el boton, avisa y, si salio bien, emite
- * 'guardado' con { fn, datos }. Si no se pudo confirmar, aparece el cartel de reintentar.
+ * 'guardado' con { fn, datos, respuesta }. Si no se pudo confirmar, aparece el cartel de reintentar.
  * `error` es el elemento donde se muestra un rechazo.
  */
 function enviar(carga, datos, boton, error) {
@@ -103,9 +103,9 @@ function despachar(carga, datos, boton, error) {
   var texto = boton.textContent;
   boton.disabled = true;
   boton.textContent = 'Guardando…';
-  carga.guardar(datos).then(function () {
+  carga.guardar(datos).then(function (r) {
     avisar('Guardado.');
-    document.dispatchEvent(new CustomEvent('guardado', { detail: { fn: carga.fn, datos: datos } }));
+    document.dispatchEvent(new CustomEvent('guardado', { detail: { fn: carga.fn, datos: datos, respuesta: r } }));
   }, function (e) {
     if (e.incierto) arriba(); else mostrarError(error, e.message);
   }).finally(function () {
@@ -138,22 +138,68 @@ function pintarPendiente() {
     elem('div', { clase: 'botones' }, [reintentar, descartar]), error);
 }
 
-/** Aviso corto abajo de la pantalla. */
+/** Aviso corto abajo de la pantalla. `accion`: { texto, alTocar } agrega un boton. */
 var relojAviso;
-function avisar(texto) {
-  var el = document.getElementById('aviso');
+function avisar(texto, accion) {
+  var caja = document.getElementById('aviso'), partes = [elem('span', { texto: texto })];
   clearTimeout(relojAviso);
-  el.textContent = texto;
-  el.hidden = false;
-  relojAviso = setTimeout(function () { el.hidden = true; }, 5000);
+  if (accion) {
+    var b = elem('button', { texto: accion.texto, id: 'aviso-accion' });
+    b.addEventListener('click', function () { caja.hidden = true; accion.alTocar(); });
+    partes.push(b);
+  }
+  caja.replaceChildren.apply(caja, partes);
+  caja.hidden = false;
+  relojAviso = setTimeout(function () { caja.hidden = true; }, accion ? 10000 : 5000);
 }
 
 function arriba() { document.documentElement.scrollTop = 0; }
 
-/** Muestra una pantalla (<section class="pantalla">) y oculta las demas. */
+/**
+ * Muestra una pantalla (<section class="pantalla" data-tab data-titulo>) y oculta las demas.
+ * Queda en el historial, para que el boton "atras" del telefono no cierre la app.
+ */
 function mostrar(id) {
-  document.querySelectorAll('.pantalla').forEach(function (p) { p.hidden = p.id !== id; });
+  if (id !== pantallaActual()) google.script.history.push({ pantalla: id });
+  pintarPantalla(id);
+}
+
+/** Vuelve a una pantalla sin sumar un paso al historial. */
+function volver(id) { pintarPantalla(id); }
+
+function pantallaActual() { return document.querySelector('.pantalla:not([hidden])').id; }
+
+function pintarPantalla(id) {
+  var s = document.getElementById(id);
+  document.querySelectorAll('.pantalla').forEach(function (p) { p.hidden = p !== s; });
+  document.querySelectorAll('nav button').forEach(function (b) {
+    if (b.dataset.ir === s.dataset.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  document.getElementById('titulo').textContent = s.dataset.titulo;
+  pintarResumen();
   arriba();
+}
+
+/** Renglon chico debajo del titulo; cada pestaña tiene el suyo. */
+var resumenes = {};
+function resumir(tab, texto) { resumenes[tab] = texto; pintarResumen(); }
+function pintarResumen() {
+  document.getElementById('resumen').textContent = resumenes[document.getElementById(pantallaActual()).dataset.tab] || '';
+}
+
+/**
+ * Boton que pide un segundo toque antes de hacer algo que cuesta deshacer.
+ * alConfirmar recibe el boton, que ya volvio a su texto.
+ */
+function conConfirmacion(boton, pregunta, alConfirmar) {
+  var texto = boton.textContent, armado = false, reloj;
+  function desarmar() { clearTimeout(reloj); armado = false; boton.textContent = texto; }
+  boton.addEventListener('click', function () {
+    if (armado) { desarmar(); alConfirmar(boton); return; }
+    armado = true;
+    boton.textContent = pregunta;
+    reloj = setTimeout(desarmar, 5000);
+  });
 }
 
 /** Crea un elemento. El texto siempre entra como texto, nunca como HTML. */

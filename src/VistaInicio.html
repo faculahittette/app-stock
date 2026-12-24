@@ -1,0 +1,82 @@
+<section class="pantalla" id="inicio" data-tab="inicio" data-titulo="Hola, ¿qué pasó?">
+  <button class="grande" id="ir-vender">Vendí<small>Buscás el producto y tocás cómo te pagaron</small></button>
+  <button class="mediano" id="ir-manguera">Arreglé una manguera</button>
+  <div class="tarjeta" id="pedir" hidden>
+    <p id="pedir-texto"></p>
+    <div class="botones"><button class="secundario" id="pedir-ver">Ver lista</button></div>
+  </div>
+  <div id="fallados"></div>
+  <h2>Lo último que cargaste</h2>
+  <p class="mensaje error" id="inicio-error" hidden></p>
+  <ul id="ultimas"></ul>
+</section>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var anulacion = crearCarga('api_anular'), reclamo = crearCarga('api_resolverFalla');
+  var pedido = 0;
+
+  function traer() {
+    var turno = ++pedido;
+    return pedir('api_inicio').then(function (r) {
+      if (turno !== pedido) return;
+      mostrarError($('inicio-error'), '');
+      resumir('inicio', 'Hoy: ' + cuantos(r.hoy.ventas, 'venta', 'ventas') + ' por ' + plata(r.hoy.total));
+      precioManguera = r.manguera;
+      $('ultimas').replaceChildren.apply($('ultimas'), r.ultimas.length ? r.ultimas.map(fila)
+        : [elem('li', { clase: 'vacio', texto: 'Todavía no cargaste ninguna venta.' })]);
+      $('fallados').replaceChildren.apply($('fallados'), r.fallados.map(fallado));
+    }, function (e) {
+      if (turno === pedido) mostrarError($('inicio-error'), 'No pude traer lo último. ' + e.message);
+    });
+  }
+
+  function fila(o) {
+    var venta = o.tipo === 'venta';
+    var derecha = [elem('b', { texto: venta ? plata(o.monto) : 'Sin cobrar' })];
+    if (!o.cerrada) {
+      var b = elem('button', { clase: 'anular', texto: 'Anular' });
+      conConfirmacion(b, '¿Anular?', function () { enviar(anulacion, { ref: o.op_id, nombre: 'Anular ' + o.detalle }, b, $('inicio-error')); });
+      derecha.push(b);
+    } else derecha.push(elem('small', { texto: o.cerrada === 'anulacion' ? 'Anulada' : 'Resuelto' }));
+    return elem('li', {}, [elem('div', { clase: 'fila' + (o.cerrada === 'anulacion' ? ' anulada' : '') }, [
+      elem('span', {}, [elem('b', { texto: o.detalle }), elem('small', { texto: (venta ? o.medio : 'Cambio por falla') + ', ' + nombreDeDia(o.fecha) })]),
+      elem('span', { clase: 'derecha' }, derecha)])]);
+  }
+
+  function fallado(f) {
+    var si = elem('button', { clase: 'secundario', texto: 'Me lo repusieron' }), no = elem('button', { clase: 'claro', texto: 'No lo reconocen' });
+    var error = elem('p', { clase: 'mensaje error', oculto: true });
+    si.addEventListener('click', function () { enviar(reclamo, { ref: f.op_id, repuesto: true, nombre: f.detalle }, si, error); });
+    conConfirmacion(no, '¿Seguro? Es pérdida', function () { enviar(reclamo, { ref: f.op_id, repuesto: false, nombre: f.detalle }, no, error); });
+    return elem('div', { clase: 'tarjeta' }, [
+      elem('p', { texto: 'Fallado para reclamarle al proveedor: ' + f.detalle + ' (' + nombreDeDia(f.fecha) + ')' }),
+      elem('div', { clase: 'botones' }, [si, no]), error]);
+  }
+
+  function pintarPedir() {
+    var l = catalogo.productos.filter(faltaPedir), sin = l.filter(function (p) { return p.stock < 1; }).length;
+    $('pedir').hidden = !l.length;
+    $('pedir-texto').textContent = 'Para pedir: ' + cuantos(l.length, 'producto', 'productos') + '. ' +
+      [sin && sin + ' sin stock', l.length - sin && (l.length - sin) + ' por terminarse'].filter(Boolean).join(', ') + '.';
+  }
+
+  /** Lo usa Vender para deshacer la venta recien hecha. */
+  window.anularCarga = function (op_id, nombre) {
+    mostrar('inicio');
+    enviar(anulacion, { ref: op_id, nombre: 'Anular ' + nombre }, elem('button', {}), $('inicio-error'));
+  };
+
+  $('ir-vender').addEventListener('click', function () { mostrar('vender'); });
+  $('ir-manguera').addEventListener('click', function () { venderManguera(); });
+  $('pedir-ver').addEventListener('click', function () { verParaPedir(); });
+  document.addEventListener('catalogo', pintarPedir);
+  document.addEventListener('guardado', function (ev) {
+    if (ev.detail.fn === anulacion.fn) avisar('Anulado. Quedó todo como estaba.');
+    traer();
+  });
+  document.addEventListener('actualizar', traer);
+  traer();
+})();
+</script>

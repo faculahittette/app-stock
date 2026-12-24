@@ -1,0 +1,170 @@
+<section class="pantalla" id="vender" data-tab="vender" data-titulo="¿Qué vendiste?" hidden>
+  <div class="venta" id="venta">
+    <div>
+      <input id="v-buscar" type="search" autocomplete="off" aria-label="Buscar para vender" placeholder="Ej.: radiador gol 2012">
+      <div class="opciones">
+        <button id="v-manguera">Arreglo de manguera</button>
+        <button id="v-otro">No está en la lista</button>
+      </div>
+      <form id="otro" class="tarjeta" hidden>
+        <label>¿Qué es?<input id="otro-detalle" maxlength="80" autocomplete="off"></label>
+        <label>Precio<input id="otro-precio" inputmode="decimal" autocomplete="off"></label>
+        <p class="mensaje error" id="otro-error" hidden></p>
+        <button class="secundario">Agregar a la venta</button>
+      </form>
+    </div>
+    <div class="carro" id="carro" hidden>
+      <div id="renglones"></div>
+      <div class="total"><span>Total</span><b id="total"></b></div>
+      <p class="etiqueta">¿Cómo te pagaron?</p>
+      <div class="cobro" id="medios"></div>
+      <p class="mensaje error" id="venta-error" hidden></p>
+      <p class="etiqueta">¿Cuándo fue?</p>
+      <div class="opciones" id="dias"></div>
+      <label id="fecha-campo" hidden>¿Qué día?<input id="fecha" type="date"></label>
+    </div>
+    <ul class="resultados" id="v-productos"></ul>
+  </div>
+</section>
+<script>
+/** Ultimo precio cobrado por un arreglo: lo trae Inicio. */
+var precioManguera = '';
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var HOY = 'Hoy', AYER = 'Ayer', OTRO = 'Otro día';
+  /** Una venta igual a otra dentro de este rato probablemente sea la misma cargada dos veces. */
+  var RATO_MS = 60000;
+  var carga = crearCarga('api_vender');
+  var carro = [], dia = HOY, anterior = { clave: '', cuando: 0 };
+
+  function sumar(item) {
+    var igual = carro.find(function (i) { return item.producto_id && i.producto_id === item.producto_id; });
+    if (igual) igual.cantidad++; else carro.push(Object.assign({ cantidad: 1 }, item));
+    $('v-buscar').value = '';
+    pintar();
+    arriba();
+  }
+
+  function sumarProducto(p) { sumar({ producto_id: p.id, detalle: p.nombre, precio: p.precio }); }
+  function sumarManguera() { sumar({ detalle: 'Arreglo de manguera', precio: precioManguera, servicio: true }); }
+
+  function pintar() {
+    pintarLista();
+    pintarCarro();
+  }
+
+  function pintarLista() {
+    var texto = $('v-buscar').value;
+    $('venta').classList.toggle('buscando', !!texto);
+    var l = buscar(catalogo.productos, texto);
+    $('v-productos').replaceChildren.apply($('v-productos'), l.length || !catalogo.listo ? l.map(function (p) { return filaProducto(p, sumarProducto); })
+      : [elem('li', { clase: 'vacio', texto: 'No encontré nada con eso. Si no está cargado, tocá «No está en la lista».' })]);
+  }
+
+  function pintarCarro() {
+    $('carro').hidden = !carro.length;
+    $('renglones').replaceChildren.apply($('renglones'), carro.map(renglon));
+    pintarOpciones($('dias'), [HOY, AYER, OTRO], dia, function (d) { dia = d; pintarCarro(); });
+    $('fecha-campo').hidden = dia !== OTRO;
+    pintarTotal();
+    mostrarError($('venta-error'), '');
+  }
+
+  /** Al escribir se cambia el dato sin volver a dibujar: si no, se pierde el teclado o el toque siguiente. */
+  function renglon(i) {
+    var cantidad = elem('input', { clase: 'cantidad' }), precio = elem('input', { clase: 'precio' });
+    var aviso = elem('p', { clase: 'mensaje', oculto: true });
+    var menos = elem('button', { texto: '−' }), mas = elem('button', { texto: '+' });
+    function revisar() {
+      var p = i.producto_id && catalogo.buscarId(i.producto_id);
+      aviso.hidden = !p || !(i.cantidad > p.stock);
+      if (p) aviso.textContent = 'En la app ' + (p.stock > 0 ? (p.stock === 1 ? 'queda 1' : 'quedan ' + p.stock) : 'no queda ninguno') + '. Podés venderlo igual.';
+      pintarTotal();
+    }
+    function cambiar(n) {
+      return function () {
+        i.cantidad = (i.cantidad || 0) + n;
+        if (i.cantidad < 1) carro.splice(carro.indexOf(i), 1);
+        pintarCarro();
+      };
+    }
+    cantidad.inputMode = 'numeric'; cantidad.maxLength = 4; cantidad.value = i.cantidad;
+    cantidad.setAttribute('aria-label', 'Cantidad de ' + i.detalle);
+    precio.inputMode = 'decimal'; precio.value = i.precio === '' ? '' : plata(i.precio); precio.placeholder = 'Precio';
+    precio.setAttribute('aria-label', 'Precio de ' + i.detalle);
+    menos.setAttribute('aria-label', 'Uno menos'); mas.setAttribute('aria-label', 'Uno más');
+    cantidad.addEventListener('input', function () { i.cantidad = numeroDe(cantidad.value); revisar(); });
+    precio.addEventListener('input', function () { i.precio = numeroDe(precio.value); revisar(); });
+    [cantidad, precio].forEach(function (c) { c.addEventListener('focus', function () { c.select(); }); });
+    menos.addEventListener('click', cambiar(-1));
+    mas.addEventListener('click', cambiar(1));
+    revisar();
+    return elem('div', { clase: 'renglon' }, [elem('p', { texto: i.detalle }), elem('div', { clase: 'paso' }, [menos, cantidad, mas, precio]), aviso]);
+  }
+
+  function pintarTotal() {
+    var t = carro.reduce(function (s, i) { return s + i.cantidad * i.precio; }, 0);
+    $('total').textContent = t === t ? plata(Math.round(t * 100) / 100) : '…';
+  }
+
+  function vender(medio, boton) {
+    var mal = carro.find(function (i) { return !(i.cantidad >= 1) || !(i.precio > 0); });
+    if (mal) return mostrarError($('venta-error'), 'Revisá ' + (mal.cantidad >= 1 ? 'el precio' : 'la cantidad') + ' de «' + mal.detalle + '».');
+    var fecha = dia === HOY ? '' : dia === AYER ? diaLocal(-1) : $('fecha').value;
+    if (dia === OTRO && !fecha) return mostrarError($('venta-error'), 'Elegí qué día fue.');
+    var datos = { fecha: fecha, medio: medio, nombre: carro.map(function (i) { return i.detalle; }).join(' + '),
+      items: carro.map(function (i) { return Object.assign({}, i); }) };
+    var clave = JSON.stringify(datos);
+    if (clave === anterior.clave && Date.now() - anterior.cuando < RATO_MS) {
+      anterior.cuando = 0;      // el segundo toque la guarda
+      return mostrarError($('venta-error'), 'Recién cargaste una venta igual. Si es otra, tocá ' + medio + ' de nuevo.');
+    }
+    enviar(carga, datos, boton, $('venta-error'));
+  }
+
+  function alVender(datos, r) {
+    anterior = { clave: JSON.stringify(datos), cuando: Date.now() };
+    carro = [];
+    dia = HOY;
+    pintar();
+    volver('inicio');
+    avisar('Venta guardada: ' + plata(r.total) + '.' + (r.pedir.length ? ' Quedó anotado para pedir.' : '') +
+      (r.faltan.length ? ' Revisá el stock de ' + r.faltan.join(', ') + '.' : ''),
+      { texto: 'Deshacer', alTocar: function () { anularCarga(r.op_id, datos.nombre); } });
+  }
+
+  window.venderProducto = function (p) { sumarProducto(p); mostrar('vender'); };
+  window.venderManguera = function () { sumarManguera(); mostrar('vender'); };
+
+  $('medios').replaceChildren.apply($('medios'), ARRANQUE.medios.map(function (m) {
+    var b = elem('button', { texto: m });
+    b.addEventListener('click', function () { vender(m, b); });
+    return b;
+  }));
+  $('v-buscar').addEventListener('input', pintarLista);
+  $('v-buscar').addEventListener('keydown', function (ev) {
+    var l = ev.key === 'Enter' && $('v-buscar').value ? buscar(catalogo.productos, $('v-buscar').value) : [];
+    if (l.length === 1) sumarProducto(l[0]);
+  });
+  $('v-manguera').addEventListener('click', sumarManguera);
+  $('v-otro').addEventListener('click', function () {
+    $('otro').hidden = !$('otro').hidden;
+    if (!$('otro').hidden) { $('otro-detalle').value = $('v-buscar').value; $('otro-detalle').focus(); }
+  });
+  $('otro').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var detalle = $('otro-detalle').value.trim(), precio = numeroDe($('otro-precio').value);
+    if (!detalle || !(precio > 0)) { mostrarError($('otro-error'), 'Escribí qué es y el precio.'); return; }
+    $('otro').hidden = true;
+    $('otro-precio').value = '';
+    mostrarError($('otro-error'), '');
+    sumar({ detalle: detalle, precio: precio });
+  });
+  document.addEventListener('catalogo', pintarLista);
+  document.addEventListener('guardado', function (ev) { if (ev.detail.fn === carga.fn) alVender(ev.detail.datos, ev.detail.respuesta); });
+  $('fecha').max = diaLocal(0);
+  resumir('vender', 'Tocá el producto y después cómo te pagaron');
+  pintar();
+})();
+</script>

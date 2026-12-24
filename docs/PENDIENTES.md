@@ -16,15 +16,23 @@
 
 ## Etapa 2: productos y stock
 - [x] Catálogo, búsqueda, alta, conteo, roturas y baja
-- [ ] La autoprueba pasa en Google con los productos (4 comprobaciones, app de prueba)
+- [x] La autoprueba pasa en Google con los productos (24/12, 4 de 4)
 - [ ] El dueño encuentra 5 productos reales sin ayuda
-- [ ] Facundo da el OK: pasar de `prueba` a `main`
+- [x] OK de Facundo y pasada a `main` (24/12)
 - [ ] Borrar a mano la hoja `notas` de las dos planillas (ya no se usa)
 
 ## Etapa 3: ventas
-- [ ] Respaldo semanal con `Spreadsheet.copy`, y probar cómo se restaura
-- [ ] Venta igual a otra de hace menos de un minuto: preguntar "¿Es otra venta igual?". El `op_id` no lo cubre,
-  porque es una carga nueva (propuesto a Facundo el 24/12)
+- [x] Venta, manguera, algo sin cargar, anulación, cambio por falla, «Para pedir», aviso de venta repetida, respaldo
+- [ ] La autoprueba pasa en Google (5 comprobaciones) y aparece el respaldo en Drive
+- [ ] El dueño carga una venta en menos de 15 segundos
+- [ ] Facundo da el OK: pasar de `prueba` a `main`
+- [ ] Probar cómo se restaura un respaldo
+
+## Etapa 4: compras, gastos y caja
+- [ ] Una compra borra `pedido` del producto, igual que un conteo que sube el stock
+
+## Etapa 5: resultado
+- [ ] Avisar cuántas ventas quedaron sin costo conocido (`items.costo` vacío)
 
 ## Cada tanto
 - [ ] Versiones guardadas de Apps Script: el máximo es 200 por proyecto (el deploy avisa desde la 150)

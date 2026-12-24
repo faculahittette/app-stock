@@ -14,7 +14,7 @@ test('productos: se carga con lo mínimo; lo demás queda vacío y el aviso arra
   const app = cargarProyecto();
   const { id } = guardar(app, { autos: undefined });
   assert.deepEqual(lista(app), [{ id, rubro: 'Radiadores', nombre: 'Radiador', autos: '', codigo: '', marca: '', precio: '',
-    minimo: 1, stock: 0, costo: '' }]);
+    minimo: 1, stock: 0, pedido: false, costo: '' }]);
   assert.equal(app.filas('stock_mov').length, 0);
 });
 

@@ -20,6 +20,11 @@ Las del negocio y su explicación están en `PLAN.md`. Acá, las técnicas y los
 | 24/12/2026 | Un producto se da de alta solo con rubro y nombre; precio, costo y el resto son opcionales | El dueño tiene todo en la cabeza: si la ficha pide mucho, no la carga |
 | 24/12/2026 | El conteo inicial es la misma alta de productos: pide cuántos hay y sigue con el próximo del rubro | No hay catálogo previo contra el cual contar |
 | 24/12/2026 | El respaldo semanal pasa a la etapa 3 | Hasta que haya ventas alcanza con el historial de versiones de Google Sheets |
+| 24/12/2026 | Presupuestos por WhatsApp: la app abre WhatsApp con el texto escrito y el dueño toca enviar | Elegido por Facundo: gratis, sin API de WhatsApp Business. Se convierte en venta con un toque (etapa 6) |
+| 24/12/2026 | Una anulación lleva la fecha de la venta original | Corrige un error de carga: ese día y ese mes quedan como si no hubiera pasado. `creado` guarda cuándo se anuló |
+| 24/12/2026 | La primera venta de un producto sin precio le pone el precio cobrado | Un dato menos para cargar |
+| 24/12/2026 | El nombre del producto incluye el auto; "otros autos" es opcional | Al probarla, Facundo lo escribió así |
+| 24/12/2026 | El respaldo semanal lo dispara la app al abrirse y copia hoja por hoja, sin activador ni `Spreadsheet.copy` | `copy` duplica también el proyecto de Apps Script; por eso hay 9 proyectos de la app de finanzas. La copia queda en el Drive de quien abrió la app |
 
 ## Supuestos sin confirmar
 

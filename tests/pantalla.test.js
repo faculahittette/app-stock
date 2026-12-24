@@ -32,6 +32,9 @@ test('pantalla: abre sin errores para cada rol; la autoprueba solo la ve el admi
     ['dueno@test.com', 'prueba', false], ['hijo@test.com', 'main', false]]) {
     const p = await abrir(cargarProyecto({ destino }).comoUsuario(mail));
     assert.deepEqual(p.errores, []);
+    assert.equal(visible(p), 'inicio');
+    assert.match(p.$('ultimas').textContent, /Todavía no cargaste/);
+    p.tocar('tab-stock');
     assert.equal(visible(p), 'lista');
     assert.match(p.$('lista-vacia').textContent, /Todavía no hay productos/);
     assert.equal(!p.$('autoprueba').hidden, ve, mail + ' ' + destino);
@@ -167,20 +170,21 @@ test('pantalla: si no se pueden traer los productos, avisa y deja volver a inten
   const app = sembrar(cargarProyecto(), {});
   const red = { modo: 'cortada' };
   const p = await abrir(app, { red });
-  assert.match(p.$('lista-error').textContent, /No pude traer los productos/);
+  assert.match(p.$('catalogo-error').textContent, /No pude traer los productos/);
   assert.equal(p.$('lista-vacia').hidden, true, 'no dice que está vacío: no lo sabe');
   red.modo = 'bien';
-  p.tocar('lista-reintentar');
+  p.tocar('catalogo-reintentar');
   await p.esperar();
   assert.equal(filas(p).length, 1);
-  assert.equal(p.$('lista-error').hidden, true);
+  assert.equal(p.$('catalogo-error').hidden, true);
 });
 
 test('búsqueda: por auto, año dentro del rango, código o marca, en cualquier orden y sin acentos', async () => {
   const p = await abrir(sembrar(cargarProyecto(),
     { nombre: 'Radiador con aire', autos: 'VW Gol Trend 2008 a 2016, Voyage 2008-2016', codigo: 'RD-101' },
     { nombre: 'Radiador', autos: 'Renault Clio 2003 al 2012', marca: 'Valeo' },
-    { rubro: 'Calefacción', nombre: 'Radiador de calefacción', autos: 'Gol 2017 en adelante' }));
+    { rubro: 'Calefacción', nombre: 'Radiador de calefacción Gol 2017 en adelante' }));
+  p.tocar('tab-stock');
   const cuantos = (t) => { escribir(p, 'buscar', t); return filas(p).length; };
   for (const [t, n] of [['gol 2012 radiador', 1], ['RADIADOR Gol 2012', 1], ['gol 2007', 0], ['2016 voyage', 1], ['rd101', 1], ['RD-101', 1],
     ['valeo', 1], ['calefaccion', 1], ['calefacción gol 2020', 1], ['', 3], ['heladera', 0]]) assert.equal(cuantos(t), n, t);
@@ -280,6 +284,6 @@ test('pantalla: el navegador probó el servidor: autoprueba desde el botón', as
   const p = await abrir(cargarProyecto({ destino: 'prueba' }).comoUsuario('admin@test.com'));
   p.tocar('autoprueba-correr');
   await p.esperar();
-  assert.equal(p.$('autoprueba-lista').children.length, 4);
+  assert.equal(p.$('autoprueba-lista').children.length, 5);
   assert.doesNotMatch(p.$('autoprueba-lista').textContent, /FALLÓ/);
 });

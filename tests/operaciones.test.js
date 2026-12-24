@@ -10,7 +10,7 @@ const cargar = (app, nombre = 'Radiador', op_id = ID) =>
 test('guardar: escribe el producto, su stock y la operación, con usuario, fecha y mes', () => {
   const app = cargarProyecto({ ahora: '2026-12-24T15:00:00Z' });
   assert.deepEqual(cargar(app), { ok: true, id: ID });
-  assert.deepEqual(app.filas('productos'), [[ID, 'Radiadores', 'Radiador', '', '', '', '', '', 1, true]]);
+  assert.deepEqual(app.filas('productos'), [[ID, 'Radiadores', 'Radiador', '', '', '', '', '', 1, true, '']]);
   assert.deepEqual(app.filas('stock_mov'), [[ID, '2026-12-24', ID, 2, 'conteo', '', 'dueno@test.com']]);
   assert.deepEqual(app.filas('operaciones')[0].slice(0, 6),
     [ID, 'producto', '2026-12-24', '2026-12', '2026-12-24 12:00:00', 'dueno@test.com']);

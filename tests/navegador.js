@@ -40,7 +40,8 @@ async function abrir(app, { guardado = {}, limiteMs, red = { modo: 'bien' } } = 
           }, 0);
         };
       } });
-      w.google = { script: { get run() { return run(() => {}, () => {}); } } };
+      const historia = { push(estado) { historia.pila.push(estado); }, setChangeHandler(f) { historia.alVolver = f; }, pila: [] };
+      w.google = { script: { get run() { return run(() => {}, () => {}); }, history: historia } };
     }
   });
   const w = dom.window;

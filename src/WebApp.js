@@ -7,7 +7,7 @@ function doGet() {
   return usuario
     ? pagina_('App', { arranque: json_({
       rol: usuario.rol, veCostos: veCostos_(usuario), destino: despliegue_().destino,
-      rubros: RUBROS, recargo: RECARGO_HABITUAL
+      rubros: RUBROS, medios: MEDIOS, recargo: RECARGO_HABITUAL
     }) })
     : pagina_('SinPermiso', { arranque: json_({ mail: mailActual_() }) });
 }

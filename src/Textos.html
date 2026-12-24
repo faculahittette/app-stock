@@ -17,6 +17,18 @@ function numeroDe(texto) {
   return /^\d+\.\d{1,2}$/.test(s) ? Number(s) : NaN;
 }
 
+/** Dia del telefono, corrido `dias`: 'YYYY-MM-DD'. */
+function diaLocal(dias) {
+  var d = new Date();
+  d.setDate(d.getDate() + dias);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+/** 'hoy', 'ayer' o '24/12'. */
+function nombreDeDia(dia) {
+  return dia === diaLocal(0) ? 'hoy' : dia === diaLocal(-1) ? 'ayer' : dia.slice(8) + '/' + dia.slice(5, 7);
+}
+
 function normalizar(s) { return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 
 /** Años cubiertos por 'Gol 2008 a 2016', '2008-2016', '2008/2016' o '2008 en adelante'. */
@@ -32,7 +44,7 @@ function aniosDe(texto) {
 /** Todo lo que se puede escribir para encontrar un producto. */
 function indiceDe(p) {
   var t = normalizar([p.codigo, p.rubro, p.marca, p.nombre, p.autos].join(' '));
-  return t + ' ' + t.replace(/[-./]/g, '') + ' ' + aniosDe(p.autos).join(' ');
+  return t + ' ' + t.replace(/[-./]/g, '') + ' ' + aniosDe(p.nombre + ' , ' + p.autos).join(' ');
 }
 
 /** Productos que tienen todas las palabras, en cualquier orden y sin importar acentos. */

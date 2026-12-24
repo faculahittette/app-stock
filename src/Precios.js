@@ -1,5 +1,7 @@
 /** Reglas de precio. El precio es lo que paga el cliente, con IVA; el costo se guarda sin IVA. */
 
+const IVA_GENERAL = 21;
+
 /** % que se le suma al costo, si no se elige otro. */
 const RECARGO_HABITUAL = 40;
 

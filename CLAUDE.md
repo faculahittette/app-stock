@@ -26,9 +26,11 @@ El usuario principal casi no usa tecnología: **si cargar es tedioso, no lo hace
   No alcanza con ocultarlos en la pantalla.
 - Errores para la persona: `errorDeUso_('texto que diga qué hacer')`. Los demás salen con un texto genérico y el
   detalle queda en el log.
-- Solo `Hojas.js` conoce la planilla. Columnas: solo en `HOJAS`; nunca por número.
+- Solo `Hojas.js` conoce la planilla. Columnas: solo en `HOJAS`; nunca por número. Una columna nueva va al final:
+  se agrega sola a las planillas que ya existen.
 - Toda carga pasa por `registrarOperacion_`: escribe todo junto o nada, y el mismo `op_id` no se guarda dos veces.
-- En la pantalla, toda carga usa `crearCarga('api_x')`, que conserva el `op_id` hasta que el servidor confirma.
+- En la pantalla, toda carga usa `crearCarga('api_x')` y `enviar(…)`: conserva el `op_id` hasta que el servidor confirma,
+  y emite `guardado`. Los productos se leen de `catalogo` (`Catalogo.html`). Lo difícil de deshacer: `conConfirmacion`.
 - Fechas: texto `'YYYY-MM-DD'` y mes `'YYYY-MM'`. Nunca un `Date` en la planilla ni en una respuesta.
 - Colores solo en `Estilos.html`. Texto que viene de datos: `textContent`, nunca `innerHTML`.
 - Un permiso nuevo en `appsscript.json` obliga a todos a aceptar de nuevo: avisar antes.
@@ -41,5 +43,8 @@ El usuario principal casi no usa tecnología: **si cargar es tedioso, no lo hace
 - Aviso de reposición para **todos** los productos: cuando `stock <= mínimo`. Cada producto tiene el suyo; arranca en 1.
 - Comprar mercadería no es un gasto: se vuelve costo cuando se vende. El costo queda congelado en la venta.
 - La ganancia se calcula sin IVA; la caja, con IVA.
-- Nada se borra: se anula con el movimiento inverso.
+- Nada se borra: se anula con el movimiento inverso (`api_anular`), con la fecha original. `libro.ref` dice qué fila
+  anuló o resolvió a cuál; una operación con `ref` apuntándole está cerrada.
+- `libro` = plata con IVA; `items` = renglones con precio con IVA y costo sin IVA congelado (`''` = no se sabe);
+  `stock_mov` = unidades. Nunca se mezclan. Los números del plan son tests en `tests/ventas.test.js`.
 - Una venta nunca se traba por falta de stock o de producto cargado: avisa y sigue.

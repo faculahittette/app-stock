@@ -7,22 +7,47 @@
 <?!= incluir_('Estilos') ?>
 <?!= incluir_('Comun') ?>
 <?!= incluir_('Textos') ?>
+<?!= incluir_('Catalogo') ?>
 <?!= incluirFuncion_(precioSugerido_) ?>
 <script>var ARRANQUE = <?!= arranque ?>;</script>
 </head>
 <body>
 <p class="prueba" id="etiqueta-prueba" hidden>Prueba: lo que cargues acá no es real</p>
-<header><h1>Stock</h1><p id="resumen">Cargando…</p></header>
+<header><h1 id="titulo"></h1><p id="resumen"></p></header>
 <main>
 <div id="pendiente" class="cartel" role="alert" hidden></div>
+<div id="catalogo-error" class="cartel" role="alert" hidden>
+  <p id="catalogo-error-texto"></p>
+  <div class="botones"><button id="catalogo-reintentar" class="secundario">Volver a intentar</button></div>
+</div>
+<?!= incluir_('VistaInicio') ?>
+<?!= incluir_('VistaVender') ?>
 <?!= incluir_('VistaStock') ?>
 <?!= incluir_('VistaProducto') ?>
 <?!= incluir_('VistaAutoprueba') ?>
 </main>
-<p id="aviso" role="status" hidden></p>
+<div id="aviso" role="status" hidden></div>
+<nav aria-label="Secciones">
+  <button data-ir="inicio" id="tab-inicio"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg>Inicio</button>
+  <button data-ir="vender" id="tab-vender"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Vender</button>
+  <button data-ir="lista" id="tab-stock"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg>Stock</button>
+</nav>
 <script>
-document.getElementById('etiqueta-prueba').hidden = ARRANQUE.destino !== 'prueba';
-pintarPendiente();
+(function () {
+  'use strict';
+  document.getElementById('etiqueta-prueba').hidden = ARRANQUE.destino !== 'prueba';
+  document.querySelectorAll('nav button').forEach(function (b) {
+    b.addEventListener('click', function () { mostrar(b.dataset.ir); });
+  });
+  google.script.history.setChangeHandler(function (ev) { volver((ev.state && ev.state.pantalla) || 'inicio'); });
+  document.getElementById('catalogo-reintentar').addEventListener('click', catalogo.traer);
+  document.addEventListener('guardado', catalogo.traer);
+  document.addEventListener('actualizar', catalogo.traer);
+  pintarPendiente();
+  volver('inicio');
+  catalogo.traer().then(function () { return pedir('api_respaldar'); })
+    .catch(function (e) { console.warn('respaldo: ' + e.message); });
+})();
 </script>
 </body>
 </html>

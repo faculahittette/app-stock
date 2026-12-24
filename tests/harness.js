@@ -41,6 +41,27 @@ class PlanillaFalsa {
     };
   }
 
+  /** Lo que se usa de SpreadsheetApp: el id y copiar las hojas a otra planilla (this.copias). */
+  clasico() {
+    this.copias = [];
+    const hojaDe = (h) => ({
+      getName: () => h.titulo,
+      setName(t) { h.titulo = t; return this; },
+      copyTo(destino) { const n = structuredClone(h); destino.hojas.push(n); return hojaDe(n); }
+    });
+    return {
+      getActive: () => ({ getId: () => 'planilla', getSheets: () => this.hojas.map(hojaDe) }),
+      create: (nombre) => {
+        if (this.fallarCopia) throw new Error('Service error: Drive');
+        const c = { nombre, hojas: [{ titulo: 'Hoja 1', filas: [] }] };
+        c.getSheets = () => c.hojas.map(hojaDe);
+        c.deleteSheet = () => { c.hojas.shift(); };
+        this.copias.push(c);
+        return c;
+      }
+    };
+  }
+
   aplicar(pedidos) {
     if (this.fallarAntes) { this.fallarAntes = false; throw new Error('Service unavailable'); }
     const copia = structuredClone(this.hojas);
@@ -128,7 +149,7 @@ function cargarProyecto(opciones = {}) {
   };
   const contexto = vm.createContext({
     Date: Reloj,
-    SpreadsheetApp: { getActive: () => ({ getId: () => 'planilla' }) },
+    SpreadsheetApp: planilla.clasico(),
     Sheets: planilla.servicio(),
     Session: { getActiveUser: () => ({ getEmail: () => estado.mail }) },
     PropertiesService: { getScriptProperties: () => props },

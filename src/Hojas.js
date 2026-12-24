@@ -7,7 +7,10 @@
  * literal, asi que '2026-12' no se vuelve fecha ni '=A1' se vuelve formula.
  */
 
-/** Layout: unica definicion de hojas y columnas. `id` lo elige la app al crear la hoja. */
+/**
+ * Layout: unica definicion de hojas y columnas. `id` lo elige la app al crear la hoja.
+ * Una columna nueva va siempre al final: asegurarHojas_ la agrega sola a las hojas que ya existen.
+ */
 const HOJAS = {
   OPERACIONES: {
     id: 1001, nombre: 'operaciones',
@@ -16,12 +19,23 @@ const HOJAS = {
   // 1002 fue la hoja de prueba de la etapa 1: no reusar ese id.
   PRODUCTOS: {
     id: 1003, nombre: 'productos',
-    columnas: ['id', 'rubro', 'nombre', 'autos', 'codigo', 'marca', 'costo', 'precio', 'minimo', 'activo']
+    columnas: ['id', 'rubro', 'nombre', 'autos', 'codigo', 'marca', 'costo', 'precio', 'minimo', 'activo', 'pedido']
   },
   // El stock de un producto es la suma de `cantidad`: no se guarda en otro lado.
   STOCK_MOV: {
     id: 1004, nombre: 'stock_mov',
     columnas: ['op_id', 'fecha', 'producto_id', 'cantidad', 'motivo', 'costo', 'usuario']
+  },
+  // Una fila por hecho del negocio. `monto` es lo que entro (+) o salio (-) de plata, con IVA.
+  // `ref` apunta a la operacion que esta fila anula o resuelve.
+  LIBRO: {
+    id: 1005, nombre: 'libro',
+    columnas: ['op_id', 'fecha', 'creado', 'tipo', 'detalle', 'medio', 'monto', 'ref', 'usuario']
+  },
+  // Renglones de cada venta. Precio con IVA; costo sin IVA, el de ese momento ('' = no se sabe).
+  ITEMS: {
+    id: 1006, nombre: 'items',
+    columnas: ['op_id', 'fecha', 'producto_id', 'detalle', 'cantidad', 'precio', 'costo', 'iva']
   }
 };
 
@@ -74,7 +88,7 @@ function aplicar_(pedidos) {
   if (pedidos.length) Sheets.Spreadsheets.batchUpdate({ requests: pedidos }, idPlanilla_());
 }
 
-/** Crea las hojas que falten. Solo consulta la planilla cuando cambio el layout. */
+/** Crea las hojas y columnas que falten. Solo consulta la planilla cuando cambio el layout. */
 function asegurarHojas_() {
   const props = PropertiesService.getScriptProperties();
   const esquema = JSON.stringify(HOJAS);
@@ -82,9 +96,9 @@ function asegurarHojas_() {
   conLock_(function() {
     const existentes = Sheets.Spreadsheets.get(idPlanilla_(), { fields: 'sheets.properties(sheetId,title)' })
       .sheets.map(function(s) { return s.properties.sheetId; });
-    const faltan = Object.keys(HOJAS).map(function(k) { return HOJAS[k]; })
-      .filter(function(h) { return existentes.indexOf(h.id) === -1; });
-    aplicar_([].concat.apply([], faltan.map(function(h) {
+    aplicar_([].concat.apply([], Object.keys(HOJAS).map(function(k) {
+      const h = HOJAS[k];
+      if (existentes.indexOf(h.id) !== -1) return columnasQueFaltan_(h);
       const encabezado = {};
       h.columnas.forEach(function(c) { encabezado[c] = c; });
       return [
@@ -96,6 +110,29 @@ function asegurarHojas_() {
   });
 }
 
+function valores_(hoja) {
+  return Sheets.Spreadsheets.Values.get(idPlanilla_(), hoja.nombre, { valueRenderOption: 'UNFORMATTED_VALUE' }).values || [];
+}
+
+/** Pedidos para sumar las columnas nuevas. Si alguien toco el encabezado no hace nada: avisa filas_. */
+function columnasQueFaltan_(hoja) {
+  const actuales = valores_(hoja)[0] || [], nuevas = {};
+  if (actuales.join() !== hoja.columnas.slice(0, actuales.length).join()) return [];
+  hoja.columnas.slice(actuales.length).forEach(function(c) { nuevas[c] = c; });
+  return pedidosActualizar_(hoja, 0, nuevas);
+}
+
+/**
+ * Copia los datos a una planilla nueva, en el Drive de quien usa la app. Hoja por hoja y
+ * no con Spreadsheet.copy, que copiaria tambien el codigo y dejaria un proyecto por respaldo.
+ */
+function copiarPlanilla_(nombre) {
+  const copia = SpreadsheetApp.create(nombre), vacia = copia.getSheets()[0];
+  SpreadsheetApp.getActive().getSheets().forEach(function(h) { h.copyTo(copia).setName('copia ' + h.getName()); });
+  copia.deleteSheet(vacia);
+  copia.getSheets().forEach(function(h) { h.setName(h.getName().replace(/^copia /, '')); });
+}
+
 /** Filas de `hoja` como objetos. */
 function leer_(hoja) { return filas_(hoja).map(function(f) { return f.fila; }); }
 
@@ -105,8 +142,7 @@ function leer_(hoja) { return filas_(hoja).map(function(f) { return f.fila; }); 
  */
 function filas_(hoja) {
   asegurarHojas_();
-  const valores = Sheets.Spreadsheets.Values.get(idPlanilla_(), hoja.nombre,
-    { valueRenderOption: 'UNFORMATTED_VALUE' }).values || [];
+  const valores = valores_(hoja);
   const encabezado = valores[0] || [];
   if (hoja.columnas.join() !== encabezado.join()) {
     throw errorDeUso_('Alguien cambió las columnas de la hoja "' + hoja.nombre + '" en la planilla. Avisale a Facu.');

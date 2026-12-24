@@ -1,13 +1,11 @@
-<section class="pantalla" id="lista">
+<section class="pantalla" id="lista" data-tab="lista" data-titulo="¿Qué buscás?" hidden>
   <input id="buscar" type="search" autocomplete="off" aria-label="Buscar" placeholder="Auto, código o marca">
   <div class="opciones" id="rubros"></div>
   <button id="agregar" class="claro">Agregar un producto</button>
-  <p class="mensaje error" id="lista-error" hidden></p>
-  <button id="lista-reintentar" class="secundario" hidden>Volver a intentar</button>
   <p class="mensaje" id="lista-vacia" hidden></p>
   <ul id="productos"></ul>
 </section>
-<section class="pantalla" id="detalle" hidden>
+<section class="pantalla" id="detalle" data-tab="lista" data-titulo="Stock" hidden>
   <button class="volver" id="detalle-volver">Volver</button>
   <h2 id="d-nombre"></h2>
   <p id="d-autos"></p>
@@ -22,118 +20,100 @@
     </div>
   </form>
   <p class="mensaje error" id="detalle-error" hidden></p>
+  <button id="vender-este">Vender este</button>
   <div class="botones">
     <button id="editar" class="claro">Cambiar datos</button>
     <button id="roto" class="claro">Se rompió uno</button>
+    <button id="fallado" class="claro">Cambio por falla</button>
   </div>
 </section>
 <script>
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var TODOS = 'Todos';
-  var ajuste = crearCarga('api_ajustarStock');
-  var productos = [], rubro = TODOS, abierto = null, pedido = 0;
-
-  function traer() {
-    var turno = ++pedido;
-    $('lista-error').hidden = $('lista-reintentar').hidden = true;
-    return pedir('api_productos').then(function (r) {
-      if (turno !== pedido) return;          // ya se pidio de nuevo: esta respuesta es vieja
-      productos = r.productos;
-      productos.forEach(function (p) { p.indice = indiceDe(p); });
-      productos.sort(function (a, b) { return a.nombre.localeCompare(b.nombre) || a.autos.localeCompare(b.autos); });
-      pintar();
-    }, function (e) {
-      if (turno !== pedido) return;
-      mostrarError($('lista-error'), 'No pude traer los productos. ' + e.message);
-      $('lista-reintentar').hidden = false;
-      if (!productos.length) $('resumen').textContent = '';
-    });
-  }
+  var TODOS = 'Todos', PEDIR = 'Para pedir';
+  var ajuste = crearCarga('api_ajustarStock'), falla = crearCarga('api_cambiarFallado'), pedido = crearCarga('api_marcarPedido');
+  var rubro = TODOS, abierto = null;
 
   function pintar() {
-    var unidades = productos.reduce(function (s, p) { return s + Math.max(0, p.stock); }, 0);
-    $('resumen').textContent = productos.length + (productos.length === 1 ? ' producto, ' : ' productos, ') +
-      unidades + (unidades === 1 ? ' unidad' : ' unidades') + ' en el local';
+    var unidades = catalogo.productos.reduce(function (s, p) { return s + Math.max(0, p.stock); }, 0);
+    resumir('lista', cuantos(catalogo.productos.length, 'producto', 'productos') + ', ' + cuantos(unidades, 'unidad', 'unidades') + ' en el local');
     pintarLista();
     if (abierto) abrir(abierto);
   }
 
   function pintarLista() {
-    pintarOpciones($('rubros'), [TODOS].concat(ARRANQUE.rubros), rubro, function (r) { rubro = r; pintarLista(); });
-    var l = buscar(productos.filter(function (p) { return rubro === TODOS || p.rubro === rubro; }), $('buscar').value);
-    $('productos').replaceChildren.apply($('productos'), l.map(fila));
-    $('lista-vacia').hidden = !!l.length;
-    $('lista-vacia').textContent = productos.length
-      ? 'No encontré nada con eso. Probá con menos palabras.'
-      : 'Todavía no hay productos. Tocá «Agregar un producto».';
+    pintarOpciones($('rubros'), [TODOS, PEDIR].concat(ARRANQUE.rubros), rubro, function (r) { rubro = r; pintarLista(); });
+    var l = buscar(catalogo.productos.filter(function (p) {
+      return rubro === TODOS || (rubro === PEDIR ? faltaPedir(p) || (p.pedido && p.stock <= p.minimo) : p.rubro === rubro);
+    }), $('buscar').value);
+    if (rubro === PEDIR) l.sort(function (a, b) { return a.pedido - b.pedido || (a.stock > 0) - (b.stock > 0); });
+    $('productos').replaceChildren.apply($('productos'), l.map(rubro === PEDIR ? filaPedir : function (p) { return filaProducto(p, alAbrir); }));
+    $('lista-vacia').hidden = !catalogo.listo || !!l.length;
+    $('lista-vacia').textContent = !catalogo.productos.length ? 'Todavía no hay productos. Tocá «Agregar un producto».'
+      : rubro === PEDIR && !$('buscar').value ? 'No hay nada para pedir.'
+      : 'No encontré nada con eso. Probá con menos palabras.';
   }
 
-  function cuantoHay(p) {
-    return p.stock > 0 ? elem('span', { clase: 'hay', texto: 'Hay ' + p.stock }) : elem('span', { clase: 'no-hay', texto: 'No hay' });
-  }
+  function alAbrir(p) { abrir(p.id); mostrar('detalle'); }
 
-  function fila(p) {
-    var b = elem('button', { clase: 'fila' }, [
-      elem('span', {}, [elem('b', { texto: p.nombre }), elem('small', { texto: [p.autos, p.marca].filter(Boolean).join('. ') })]),
-      elem('span', { clase: 'derecha' }, [elem('b', { texto: p.precio === '' ? 'Sin precio' : plata(p.precio) }), cuantoHay(p)])
-    ]);
-    b.addEventListener('click', function () { abrir(p.id); mostrar('detalle'); });
-    return elem('li', {}, [b]);
+  function filaPedir(p) {
+    var b = elem('button', { clase: p.pedido ? 'claro corto' : 'secundario corto', texto: p.pedido ? 'Pedido' : 'Ya lo pedí' });
+    var error = elem('p', { clase: 'mensaje error', oculto: true });
+    b.addEventListener('click', function () { enviar(pedido, { producto_id: p.id, nombre: p.nombre, pedido: !p.pedido }, b, error); });
+    return elem('li', {}, [elem('div', { clase: 'fila' }, [
+      elem('span', {}, [elem('b', { texto: p.nombre }), elem('small', { texto: descripcion(p) }), cuantoHay(p)]), b]), error]);
   }
 
   function dato(titulo, valor) { return elem('div', {}, [elem('dt', { texto: titulo }), elem('dd', { texto: valor })]); }
 
   function abrir(id) {
-    var p = productos.find(function (x) { return x.id === id; });
+    var p = catalogo.buscarId(id);
     if (!p) { cerrar(); return; }
     abierto = id;
     var datos = [dato('En el local', p.stock), dato('Precio con IVA', p.precio === '' ? 'Falta cargar' : plata(p.precio))];
     if (ARRANQUE.veCostos) datos.push(dato('Costo sin IVA', p.costo === '' ? 'Falta cargar' : plata(p.costo)));
     datos.push(dato('Avisa cuando quedan', p.minimo));
     $('d-nombre').textContent = p.nombre;
-    $('d-autos').textContent = [p.autos, p.marca, p.codigo && 'Código ' + p.codigo].filter(Boolean).join('. ');
+    $('d-autos').textContent = [descripcion(p), p.codigo && 'Código ' + p.codigo].filter(Boolean).join('. ');
     $('d-datos').replaceChildren.apply($('d-datos'), datos);
     $('contados').value = Math.max(0, p.stock);
     mostrarError($('detalle-error'), '');
-    desarmarRoto();
   }
 
-  function cerrar() { abierto = null; mostrar('lista'); }
+  function cerrar() { abierto = null; if (pantallaActual() === 'detalle') volver('lista'); }
 
-  function ajustar(motivo, cantidad, boton) {
-    var p = productos.find(function (x) { return x.id === abierto; });
-    enviar(ajuste, { producto_id: p.id, nombre: p.nombre, motivo: motivo, cantidad: cantidad }, boton, $('detalle-error'));
+  function guardar(carga, datos, boton) {
+    var p = catalogo.buscarId(abierto);
+    enviar(carga, Object.assign({ producto_id: p.id, nombre: p.nombre }, datos), boton, $('detalle-error'));
   }
 
   function sumar(n) { $('contados').value = Math.max(0, (numeroDe($('contados').value) || 0) + n); }
 
-  /** Una rotura es una perdida: pide un segundo toque para que no salga sin querer. */
-  function desarmarRoto() { $('roto').dataset.armado = ''; $('roto').textContent = 'Se rompió uno'; }
-
   $('conteo').addEventListener('submit', function (ev) {
     ev.preventDefault();
-    ajustar('conteo', numeroDe($('contados').value), $('contados-guardar'));
+    guardar(ajuste, { motivo: 'conteo', cantidad: numeroDe($('contados').value) }, $('contados-guardar'));
   });
   $('contados-menos').addEventListener('click', function () { sumar(-1); });
   $('contados-mas').addEventListener('click', function () { sumar(1); });
-  $('roto').addEventListener('click', function () {
-    if ($('roto').dataset.armado) { desarmarRoto(); ajustar('rotura', 1, $('roto')); return; }
-    $('roto').dataset.armado = 'si';
-    $('roto').textContent = 'Sí, descontar uno';
-  });
+  conConfirmacion($('roto'), 'Sí, descontar uno', function (b) { guardar(ajuste, { motivo: 'rotura', cantidad: 1 }, b); });
+  conConfirmacion($('fallado'), 'Sí, le di uno nuevo', function (b) { guardar(falla, {}, b); });
+  $('vender-este').addEventListener('click', function () { venderProducto(catalogo.buscarId(abierto)); });
   $('detalle-volver').addEventListener('click', cerrar);
-  $('editar').addEventListener('click', function () {
-    abrirProducto(productos.find(function (x) { return x.id === abierto; }));
+  $('editar').addEventListener('click', function () { abrirProducto(catalogo.buscarId(abierto)); });
+  $('agregar').addEventListener('click', function () {
+    abierto = null;
+    abrirProducto(null, ARRANQUE.rubros.indexOf(rubro) === -1 ? '' : rubro);
   });
-  $('agregar').addEventListener('click', function () { abrirProducto(null, rubro === TODOS ? '' : rubro); });
   $('buscar').addEventListener('input', pintarLista);
-  $('lista-reintentar').addEventListener('click', traer);
-  document.addEventListener('guardado', traer);
-  document.addEventListener('actualizar', traer);
+  document.addEventListener('catalogo', pintar);
+  document.addEventListener('guardado', function (ev) {
+    if (ev.detail.fn === falla.fn) avisar('Guardado. El fallado quedó anotado en Inicio para reclamarlo.');
+  });
 
-  pintarOpciones($('rubros'), [TODOS].concat(ARRANQUE.rubros), rubro, function () {});
-  traer();
+  /** Desde Inicio: abre la pestaña con lo que hay que pedir. */
+  window.verParaPedir = function () { rubro = PEDIR; $('buscar').value = ''; pintarLista(); mostrar('lista'); };
+
+  pintarLista();
 })();
 </script>
