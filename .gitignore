@@ -1,0 +1,13 @@
+node_modules/
+*.log
+.DS_Store
+# Credenciales: nunca al repo
+.clasprc.json
+# Datos reales: nunca al repo
+*.xlsx
+*.xls
+*.csv
+*.pdf
+# Los generan los scripts de deploy segun el destino (ids en deploy.json)
+.clasp.json
+src/Despliegue.js

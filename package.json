@@ -1,0 +1,18 @@
+{
+  "name": "app-stock",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Stock, ventas y caja de un local: Apps Script + Google Sheets, desplegado con clasp.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\"",
+    "lint": "node scripts/lint.mjs",
+    "preparar": "node scripts/preparar.mjs",
+    "deploy": "node scripts/deploy.mjs"
+  },
+  "devDependencies": {
+    "@google/clasp": "3.4.1",
+    "eslint": "^9.39.5",
+    "jsdom": "^24.1.3"
+  }
+}

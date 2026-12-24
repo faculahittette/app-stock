@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<base target="_top">
+<?!= incluir_('Estilos') ?>
+</head>
+<body>
+<header><h1>No tenés permisos</h1></header>
+<main>
+<p>Esta app es privada. Si tendrías que poder entrar, pedile acceso al dueño.</p>
+<p id="cuenta"></p>
+</main>
+<script>
+var ARRANQUE = <?!= arranque ?>;
+document.getElementById('cuenta').textContent = ARRANQUE.mail
+  ? 'Entraste con ' + ARRANQUE.mail + '. Si tenés otra cuenta de Google, probá con esa.'
+  : 'No pudimos ver con qué cuenta de Google entraste.';
+</script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+# App Stock
+
+App de stock, ventas y caja para un local de radiadores, electroventiladores y calefacción.
+Google Sheets guarda los datos, Apps Script es el servidor y GitHub Actions despliega.
+
+- Qué se construye y en qué orden: [`docs/PLAN.md`](docs/PLAN.md)
+- Qué falta: [`docs/PENDIENTES.md`](docs/PENDIENTES.md)
+- Por qué se decidió cada cosa: [`docs/DECISIONES.md`](docs/DECISIONES.md)
+
+## Puesta en marcha (una sola vez)
+
+Hace falta Node 22 o más. Se crean dos apps separadas, cada una con su planilla: **prueba** y **main** (la real).
+
+1. Activar la **Google Apps Script API** en <https://script.google.com/home/usersettings>, con la cuenta dueña.
+2. En la terminal:
+
+   ```powershell
+   git clone https://github.com/faculahittette/app-stock
+   cd app-stock
+   npm install
+   npx clasp login                # se saltea si ya se hizo con esta cuenta
+   npm run preparar -- prueba
+   npm run preparar -- main
+   git add deploy.json
+   git commit -m "Ids de las apps"
+   git push
+   ```
+
+   `preparar` crea la planilla, sube el código y anota los ids en `deploy.json`. Los ids no son secretos.
+   Si se corta, se puede volver a correr: sigue con la misma planilla.
+3. En GitHub, *Settings → Secrets and variables → Actions → New repository secret*: nombre `CLASPRC_JSON`,
+   valor el contenido de `%USERPROFILE%\.clasprc.json`. **No pegarlo en ningún otro lado:** da acceso a los
+   proyectos de Apps Script de la cuenta.
+4. En cada proyecto (el link lo muestra `preparar`): *Configuración del proyecto → Propiedades de la secuencia
+   de comandos → Agregar*. Propiedad `USUARIOS`, valor con este formato:
+
+   ```
+   ana@gmail.com:admin, beto@gmail.com:dueno, caro@gmail.com:empleado
+   ```
+5. Compartir cada planilla, como **editor**, con esas mismas personas.
+
+La primera vez, Google le pide a cada uno aceptar los permisos y puede avisar que la app no está verificada
+(*Configuración avanzada → Ir a App Stock*).
+
+## Roles
+
+| Rol | Ve costos y ganancias | Mantenimiento |
+| --- | --- | --- |
+| `admin` | Sí | Sí |
+| `dueno` | Sí | No |
+| `empleado` | No | No |
+
+Quien no está en `USUARIOS` ve "No tenés permisos". El empleado podría ver costos si abre la planilla:
+está aceptado (ver decisiones).
+
+## Comandos
+
+```bash
+npm test                    # todos los tests, incluido el linter
+npm run preparar -- prueba  # crea una app en Google (una sola vez por destino)
+npm run deploy              # lo corre GitHub Actions; necesita DEPLOY_TARGET
+```
+
+Push a `main` despliega la app real; push a `prueba`, la de prueba. Solo despliega si cambió la app.
+Para volver atrás: `git revert` y push.

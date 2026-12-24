@@ -1,0 +1,34 @@
+<style>
+/* Unica fuente de colores, tipografia y componentes. Las pantallas no definen colores. */
+:root {
+  color-scheme: light dark;
+  --fondo: light-dark(#ffffff, #0b1a1e); --suave: light-dark(#e9f0f1, #142a30);
+  --texto: light-dark(#0c2329, #eef6f7); --texto-2: light-dark(#476067, #a3bcc2);
+  --linea: light-dark(#cbd8da, #29454d); --base: light-dark(#0d3f4a, #0f3a44);
+  --accion: #c4360f; --foco: #1b5fae; --aviso: light-dark(#fff0d6, #3d2d0c);
+  --error: light-dark(#b02e0b, #ff9a78); --bien: light-dark(#1d6b3c, #7fd6a0);
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--fondo); color: var(--texto); font: 18px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+header { background: var(--base); color: #fff; padding: 20px 16px; }
+h1 { font-size: 28px; line-height: 1.1; margin: 0; }
+h2 { font-size: 21px; margin: 28px 0 8px; }
+main { max-width: 640px; margin: auto; padding: 16px; }
+label { font-weight: 600; }
+input { display: block; width: 100%; height: 56px; margin: 6px 0 12px; padding: 0 14px; font: inherit; font-size: 20px;
+  color: inherit; background: var(--fondo); border: 2px solid var(--linea); border-radius: 12px; }
+button { min-height: 56px; width: 100%; padding: 0 20px; border: 0; border-radius: 12px; font: inherit; font-weight: 700;
+  color: #fff; background: var(--accion); cursor: pointer; }
+button.secundario { background: var(--base); }
+button + button { margin-top: 10px; }
+button:disabled { opacity: .6; cursor: default; }
+ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linea); }
+li { padding: 12px 0; border-bottom: 1px solid var(--linea); overflow-wrap: anywhere; }
+li small { display: block; color: var(--texto-2); font-size: 16px; }
+.mensaje { margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--suave); }
+.mensaje.error { background: var(--aviso); color: var(--error); font-weight: 600; }
+.mensaje.bien { color: var(--bien); font-weight: 600; }
+.prueba { margin: 0; padding: 6px 16px; background: var(--aviso); font-weight: 600; }
+</style>

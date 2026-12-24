@@ -1,0 +1,83 @@
+<script>
+/* Lo que comparten las pantallas. Ninguna vuelve a definir estos nombres. */
+
+/** Mas que ESPERA_LOCK_MS del servidor: si vence, no se sabe si guardo. */
+var LIMITE_MS = 30000;
+
+/** Llama a api_* y devuelve una promesa que SIEMPRE termina: bien, con error o por tiempo. */
+function pedir(fn, datos) {
+  return new Promise(function (resolve, reject) {
+    var reloj = setTimeout(function () {
+      var e = new Error('El servidor no respondió.');
+      e.incierto = true;
+      reject(e);
+    }, LIMITE_MS);
+    google.script.run
+      .withSuccessHandler(function (r) {
+        clearTimeout(reloj);
+        if (r && r.ok) resolve(r);
+        else {
+          var e = new Error((r && r.error) || 'Respuesta vacía del servidor.');
+          e.incierto = !r || !r.error || !!r.incierto;
+          reject(e);
+        }
+      })
+      .withFailureHandler(function () {
+        clearTimeout(reloj);
+        var e = new Error('Se cortó la conexión.');
+        e.incierto = true;
+        reject(e);
+      })[fn](datos);
+  });
+}
+
+/** Guarda en el telefono; si no se puede (modo privado), sigue en memoria. */
+var memoria = {};
+var almacen = {
+  leer: function (k) {
+    try { return JSON.parse(localStorage.getItem(k)) || memoria[k] || null; }
+    catch (e) { console.warn('almacen: ' + e.message); return memoria[k] || null; }
+  },
+  poner: function (k, v) {
+    memoria[k] = v;
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn('almacen: ' + e.message); }
+  },
+  sacar: function (k) {
+    delete memoria[k];
+    try { localStorage.removeItem(k); } catch (e) { console.warn('almacen: ' + e.message); }
+  }
+};
+
+function nuevoId() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+}
+
+/**
+ * Carga que no se duplica ni se pierde. Conserva los datos y su op_id hasta que
+ * el servidor confirma, aunque se cierre la app.
+ *   carga.guardar({ texto: 'x' }) -> promesa.  carga.pendiente() -> datos sin confirmar o null.
+ *   carga.descartar() -> se olvida de lo pendiente (si reintentar no alcanza).
+ */
+function crearCarga(fn) {
+  var clave = 'carga:' + fn, enCurso = null;
+  function pendiente() { var p = almacen.leer(clave); return p && p.datos; }
+  return {
+    pendiente: pendiente,
+    descartar: function () { almacen.sacar(clave); },
+    guardar: function (datos) {
+      if (enCurso) return enCurso;               // doble toque: la misma promesa
+      var p = almacen.leer(clave) || { op_id: nuevoId(), datos: datos };   // reintento: lo mismo que antes
+      almacen.poner(clave, p);
+      enCurso = pedir(fn, Object.assign({ op_id: p.op_id }, p.datos)).then(function (r) {
+        almacen.sacar(clave);
+        return r;
+      }, function (e) {
+        if (!e.incierto) almacen.sacar(clave);   // seguro que no se guardo: se puede corregir
+        throw e;
+      }).finally(function () { enCurso = null; });
+      return enCurso;
+    }
+  };
+}
+</script>

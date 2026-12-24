@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<base target="_top">
+<?!= incluir_('Estilos') ?>
+<?!= incluir_('Comun') ?>
+<script>var ARRANQUE = <?!= arranque ?>;</script>
+</head>
+<body>
+<p class="prueba" id="etiqueta-prueba" hidden>Prueba: lo que cargues acá no es real</p>
+<header><h1>App del local</h1></header>
+<main>
+<?!= incluir_('VistaNotas') ?>
+</main>
+<script>document.getElementById('etiqueta-prueba').hidden = ARRANQUE.destino !== 'prueba';</script>
+</body>
+</html>

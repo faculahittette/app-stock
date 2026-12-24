@@ -1,0 +1,65 @@
+name: CI
+
+# Tests en cada push y PR. Si pasan, main despliega la app real y prueba la de
+# prueba, pero solo cuando cambio la app: cada deploy gasta una de las 200
+# versiones que Google guarda por proyecto.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/prueba')
+    runs-on: ubuntu-latest
+    concurrency: { group: "deploy-${{ github.ref_name }}", cancel-in-progress: false }
+    env:
+      DEPLOY_TARGET: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+
+      - name: Ver si hay que desplegar
+        id: ver
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          ANTES: ${{ github.event.before }}
+          EVENTO: ${{ github.event_name }}
+        run: |
+          saltear() { echo "::notice title=Sin deploy::$1"; echo "ir=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          [ -n "$CLASPRC_JSON" ] || saltear "Falta el secreto CLASPRC_JSON (README, Puesta en marcha)."
+          if jq -e --arg d "$DEPLOY_TARGET" '.[$d] | any(.[]; startswith("REEMPLAZAR"))' deploy.json > /dev/null; then
+            saltear "Faltan los ids de $DEPLOY_TARGET en deploy.json (README, Puesta en marcha)."
+          fi
+          if [ "$EVENTO" = push ] && git cat-file -e "$ANTES^{commit}" 2>/dev/null &&
+             git diff --quiet "$ANTES" "$GITHUB_SHA" -- src scripts deploy.json package-lock.json; then
+            saltear "No cambió la app."
+          fi
+          echo "ir=true" >> "$GITHUB_OUTPUT"
+
+      - if: steps.ver.outputs.ir == 'true'
+        uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - if: steps.ver.outputs.ir == 'true'
+        run: npm ci
+      - name: Desplegar
+        if: steps.ver.outputs.ir == 'true'
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          export DEPLOY_DESC="$(git log -1 --format='%s' | cut -c1-80) (${GITHUB_SHA::7})"
+          npm run deploy
