@@ -1,0 +1,24 @@
+<div id="autoprueba" hidden>
+  <h2>Autoprueba</h2>
+  <button class="secundario" id="autoprueba-correr">Probar contra Google</button>
+  <ul id="autoprueba-lista"></ul>
+</div>
+<script>
+(function () {
+  'use strict';
+  var boton = document.getElementById('autoprueba-correr'), lista = document.getElementById('autoprueba-lista');
+
+  function item(titulo, detalle) { return elem('li', { texto: titulo }, [elem('small', { texto: detalle })]); }
+
+  document.getElementById('autoprueba').hidden = !(ARRANQUE.rol === 'admin' && ARRANQUE.destino === 'prueba');
+  boton.addEventListener('click', function () {
+    boton.disabled = true;
+    pedir('api_autoprueba').then(function (r) {
+      lista.replaceChildren.apply(lista, r.pruebas.map(function (p) {
+        return item((p.paso ? 'Pasó: ' : 'FALLÓ: ') + p.nombre, (p.error ? p.error + '. ' : '') + p.ms + ' ms');
+      }));
+    }, function (e) { lista.replaceChildren(item('No se pudo correr', e.message)); })
+      .finally(function () { boton.disabled = false; });
+  });
+})();
+</script>

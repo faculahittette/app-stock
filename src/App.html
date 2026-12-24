@@ -3,16 +3,26 @@
 <head>
 <meta charset="utf-8">
 <base target="_top">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&amp;family=Barlow+Semi+Condensed:wght@600;700&amp;display=swap">
 <?!= incluir_('Estilos') ?>
 <?!= incluir_('Comun') ?>
+<?!= incluir_('Textos') ?>
+<?!= incluirFuncion_(precioSugerido_) ?>
 <script>var ARRANQUE = <?!= arranque ?>;</script>
 </head>
 <body>
 <p class="prueba" id="etiqueta-prueba" hidden>Prueba: lo que cargues acá no es real</p>
-<header><h1>App del local</h1></header>
+<header><h1>Stock</h1><p id="resumen">Cargando…</p></header>
 <main>
-<?!= incluir_('VistaNotas') ?>
+<div id="pendiente" class="cartel" role="alert" hidden></div>
+<?!= incluir_('VistaStock') ?>
+<?!= incluir_('VistaProducto') ?>
+<?!= incluir_('VistaAutoprueba') ?>
 </main>
-<script>document.getElementById('etiqueta-prueba').hidden = ARRANQUE.destino !== 'prueba';</script>
+<p id="aviso" role="status" hidden></p>
+<script>
+document.getElementById('etiqueta-prueba').hidden = ARRANQUE.destino !== 'prueba';
+pintarPendiente();
+</script>
 </body>
 </html>

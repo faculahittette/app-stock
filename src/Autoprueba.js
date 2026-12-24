@@ -27,11 +27,11 @@ function comprobar_(condicion, mensaje) { if (!condicion) throw new Error(mensaj
 
 const AUTOPRUEBAS = [
   { nombre: 'Un guardado con error no deja nada escrito', fn: function() {
-    const antes = leer_(HOJAS.NOTAS).length;
+    const antes = leer_(HOJAS.STOCK_MOV).length;
     let fallo = false;
     try {
       aplicar_([
-        pedidoAgregar_(HOJAS.NOTAS, [{ op_id: 'autoprueba-atomica', texto: 'no tiene que quedar' }]),
+        pedidoAgregar_(HOJAS.STOCK_MOV, [{ op_id: 'autoprueba-atomica', motivo: 'no tiene que quedar' }]),
         pedidoAgregar_({ id: 999999, nombre: 'inexistente', columnas: ['x'] }, [{ x: 'x' }])
       ]);
     } catch (e) {
@@ -39,7 +39,7 @@ const AUTOPRUEBAS = [
       fallo = true;
     }
     comprobar_(fallo, 'Google acepto un pedido invalido');
-    comprobar_(leer_(HOJAS.NOTAS).length === antes, 'quedo escrita la parte valida');
+    comprobar_(leer_(HOJAS.STOCK_MOV).length === antes, 'quedo escrita la parte valida');
   } },
   { nombre: 'La misma operacion dos veces se guarda una sola', fn: function(usuario) {
     const id = Utilities.getUuid();
@@ -59,5 +59,19 @@ const AUTOPRUEBAS = [
     const o = leer_(HOJAS.OPERACIONES).filter(function(x) { return x.op_id === id; })[0];
     comprobar_(o.periodo === '2026-12' && o.fecha === '2026-12-01', 'la fecha cambio: ' + o.fecha + ' / ' + o.periodo);
     comprobar_(o.datos === '"=1+1"', 'el texto cambio: ' + o.datos);
+  } },
+  { nombre: 'Un producto se carga, se cuenta, se rompe y se da de baja', fn: function() {
+    const id = Utilities.getUuid();
+    const datos = { op_id: id, rubro: RUBROS[0], nombre: 'Autoprueba ' + id.slice(0, 8), stock: 3, precio: 1000.5 };
+    const hecho = function(r) { comprobar_(r.ok, r.error); };
+    const stock = function() { return stockPorProducto_()[id]; };
+    hecho(api_guardarProducto(datos));
+    hecho(api_ajustarStock({ op_id: Utilities.getUuid(), producto_id: id, motivo: 'conteo', cantidad: 5 }));
+    comprobar_(stock() === 5, 'contar dio ' + stock());
+    hecho(api_ajustarStock({ op_id: Utilities.getUuid(), producto_id: id, motivo: 'rotura', cantidad: 1 }));
+    comprobar_(stock() === 4, 'la rotura dio ' + stock());
+    hecho(api_guardarProducto(Object.assign({}, datos, { op_id: Utilities.getUuid(), id: id, activo: false })));
+    const p = leer_(HOJAS.PRODUCTOS).filter(function(x) { return x.id === id; })[0];
+    comprobar_(p.activo === false && p.precio === 1000.5, 'no se actualizo la fila');
   } }
 ];

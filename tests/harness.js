@@ -5,7 +5,7 @@
  *
  *   const app = cargarProyecto();
  *   app.comoUsuario('dueno@test.com');
- *   app.gas.api_notas();
+ *   app.gas.api_productos();
  */
 process.env.TZ = 'America/Argentina/Buenos_Aires';
 
@@ -53,6 +53,11 @@ class PlanillaFalsa {
         const h = copia.find((x) => x.id === p.appendCells.sheetId);
         if (!h) throw new Error('No grid with id: ' + p.appendCells.sheetId);
         p.appendCells.rows.forEach((r) => h.filas.push(r.values.map((c) => Object.values(c.userEnteredValue || { v: '' })[0])));
+      } else if (p.updateCells) {
+        const { sheetId, startRowIndex: f, startColumnIndex: c } = p.updateCells.range;
+        const h = copia.find((x) => x.id === sheetId);
+        if (!h) throw new Error('No grid with id: ' + sheetId);
+        h.filas[f][c] = Object.values(p.updateCells.rows[0].values[0].userEnteredValue || { v: '' })[0];
       } else throw new Error('Pedido que el doble no conoce: ' + Object.keys(p));
     });
     this.hojas = copia;
@@ -109,7 +114,8 @@ const USUARIOS = 'admin@test.com:admin, dueno@test.com:dueno, hijo@test.com:empl
 
 /**
  * opciones: usuarios (propiedad USUARIOS), destino ('prueba' | 'main'),
- * ahora (ISO: congela el reloj), archivos (orden de carga).
+ * ahora (ISO: congela el reloj), archivos (orden de carga),
+ * costosOcultos (como si al empleado se le quitara VEN_COSTOS).
  */
 function cargarProyecto(opciones = {}) {
   const planilla = new PlanillaFalsa();
@@ -137,6 +143,7 @@ function cargarProyecto(opciones = {}) {
   contexto.HtmlService = htmlFalso(() => contexto);
   (opciones.archivos || archivosDelProyecto()).forEach((f) =>
     vm.runInContext(fs.readFileSync(f, 'utf8'), contexto, { filename: f }));
+  if (opciones.costosOcultos) vm.runInContext("PERMISOS.VEN_COSTOS = [ROLES.ADMIN, ROLES.DUENO]", contexto);
   return {
     gas: contexto, planilla, props, estado,
     comoUsuario(mail) { estado.mail = mail; return this; },

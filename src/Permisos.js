@@ -12,10 +12,12 @@ const ROLES = { ADMIN: 'admin', DUENO: 'dueno', EMPLEADO: 'empleado' };
 
 const PERMISOS = {
   TODOS: [ROLES.ADMIN, ROLES.DUENO, ROLES.EMPLEADO],
-  /** Los unicos que ven costos, ganancias y totales. */
-  VEN_COSTOS: [ROLES.ADMIN, ROLES.DUENO],
+  /** Quienes ven costos y ganancias. Hoy, todos: para ocultarselos al empleado alcanza con sacarlo de aca. */
+  VEN_COSTOS: [ROLES.ADMIN, ROLES.DUENO, ROLES.EMPLEADO],
   SOLO_ADMIN: [ROLES.ADMIN]
 };
+
+function veCostos_(usuario) { return PERMISOS.VEN_COSTOS.indexOf(usuario.rol) !== -1; }
 
 const PROP_USUARIOS = 'USUARIOS';
 

@@ -21,7 +21,8 @@ El usuario principal casi no usa tecnología: **si cargar es tedioso, no lo hace
 - **Una función de Apps Script es privada solo si su nombre TERMINA en `_`.** Las demás se pueden llamar desde
   el navegador. Públicas: `doGet` y `api_*`, nada más (`tests/superficie.test.js`).
 - Toda `api_*` es `return api_('nombre', PERMISOS.X, function(usuario) { … })`. Nunca tira.
-- Costos y ganancias: el servidor los saca de la respuesta si el rol no está en `PERMISOS.VEN_COSTOS`.
+- Costos y ganancias: el servidor los saca de la respuesta si el rol no está en `PERMISOS.VEN_COSTOS`
+  (hoy están los tres; Facundo puede pedir sacar al empleado, y los tests lo cubren con `costosOcultos`).
   No alcanza con ocultarlos en la pantalla.
 - Errores para la persona: `errorDeUso_('texto que diga qué hacer')`. Los demás salen con un texto genérico y el
   detalle queda en el log.
@@ -35,6 +36,7 @@ El usuario principal casi no usa tecnología: **si cargar es tedioso, no lo hace
 
 ## Negocio (no romper)
 
+- El stock de un producto es siempre la suma de `stock_mov` (`stockPorProducto_`): no se guarda en otro lado.
 - El stock no se edita, se mueve: venta descuenta, compra suma, todo queda como movimiento.
 - Aviso de reposición para **todos** los productos: cuando `stock <= mínimo`. Cada producto tiene el suyo; arranca en 1.
 - Comprar mercadería no es un gasto: se vuelve costo cuando se vende. El costo queda congelado en la venta.

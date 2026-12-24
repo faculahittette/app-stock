@@ -1,0 +1,45 @@
+<script>
+/* Numeros y busqueda, sin tocar la pantalla. */
+
+/** 149000.5 -> '$ 149.000,50' */
+function plata(n) {
+  return '$ ' + Number(n).toLocaleString('es-AR', n % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {});
+}
+
+/**
+ * Lo que la persona escribio -> numero, '' si no escribio nada, NaN si no se entiende.
+ * El punto separa miles ('149.000') salvo que no pueda ser eso ('10.5').
+ */
+function numeroDe(texto) {
+  var s = String(texto).replace(/[$\s]/g, '');
+  if (!s) return '';
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) || /^\d+(,\d+)?$/.test(s)) return Number(s.replace(/\./g, '').replace(',', '.'));
+  return /^\d+\.\d{1,2}$/.test(s) ? Number(s) : NaN;
+}
+
+function normalizar(s) { return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+
+/** Años cubiertos por 'Gol 2008 a 2016', '2008-2016', '2008/2016' o '2008 en adelante'. */
+function aniosDe(texto) {
+  var anios = [], hoy = new Date().getFullYear();
+  normalizar(texto).replace(/(\d{4})\s*(?:(?:-|\/|a|al|hasta)\s*(\d{4})|en adelante)/g, function (_, desde, hasta) {
+    var fin = Math.min(Number(hasta || hoy), hoy + 1);
+    for (var a = Math.max(Number(desde), 1950); a <= fin; a++) anios.push(a);
+  });
+  return anios;
+}
+
+/** Todo lo que se puede escribir para encontrar un producto. */
+function indiceDe(p) {
+  var t = normalizar([p.codigo, p.rubro, p.marca, p.nombre, p.autos].join(' '));
+  return t + ' ' + t.replace(/[-./]/g, '') + ' ' + aniosDe(p.autos).join(' ');
+}
+
+/** Productos que tienen todas las palabras, en cualquier orden y sin importar acentos. */
+function buscar(productos, texto) {
+  var palabras = normalizar(texto).split(/\s+/).filter(Boolean);
+  return productos.filter(function (p) {
+    return palabras.every(function (x) { return p.indice.indexOf(x) !== -1; });
+  });
+}
+</script>

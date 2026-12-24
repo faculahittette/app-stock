@@ -10,7 +10,7 @@ for (const [caso, mail] of [['un mail que no está en la lista', 'intruso@test.c
     const app = cargarProyecto().comoUsuario(mail);
     const p = await abrir(app);
     assert.match(p.window.document.body.textContent, /No tenés permisos/);
-    assert.equal(p.$('nota-form'), null);
+    assert.equal(p.$('lista'), null);
     assert.equal(app.planilla.accesos, 0);
     assert.deepEqual(p.errores, []);
   });

@@ -62,7 +62,8 @@ function nuevoId() {
 function crearCarga(fn) {
   var clave = 'carga:' + fn, enCurso = null;
   function pendiente() { var p = almacen.leer(clave); return p && p.datos; }
-  return {
+  var carga = {
+    fn: fn,
     pendiente: pendiente,
     descartar: function () { almacen.sacar(clave); },
     guardar: function (datos) {
@@ -79,5 +80,101 @@ function crearCarga(fn) {
       return enCurso;
     }
   };
+  cargas.push(carga);
+  return carga;
+}
+
+/** Todas las cargas de la app, para ofrecer reintentar las que quedaron sin confirmar. */
+var cargas = [];
+
+/**
+ * Guarda desde una pantalla: bloquea el boton, avisa y, si salio bien, emite
+ * 'guardado' con { fn, datos }. Si no se pudo confirmar, aparece el cartel de reintentar.
+ * `error` es el elemento donde se muestra un rechazo.
+ */
+function enviar(carga, datos, boton, error) {
+  if (boton.disabled) return;
+  mostrarError(error, '');
+  if (carga.pendiente()) { mostrarError(error, 'Primero resolvé la carga sin confirmar, arriba de todo.'); return; }
+  despachar(carga, datos, boton, error);
+}
+
+function despachar(carga, datos, boton, error) {
+  var texto = boton.textContent;
+  boton.disabled = true;
+  boton.textContent = 'Guardando…';
+  carga.guardar(datos).then(function () {
+    avisar('Guardado.');
+    document.dispatchEvent(new CustomEvent('guardado', { detail: { fn: carga.fn, datos: datos } }));
+  }, function (e) {
+    if (e.incierto) arriba(); else mostrarError(error, e.message);
+  }).finally(function () {
+    boton.disabled = false;
+    boton.textContent = texto;
+    pintarPendiente();
+  });
+}
+
+function mostrarError(el, texto) { el.textContent = texto; el.hidden = !texto; }
+
+/** Cartel de arriba: una carga que no se sabe si se guardo. */
+function pintarPendiente() {
+  var c = cargas.filter(function (x) { return x.pendiente(); })[0], caja = document.getElementById('pendiente');
+  caja.hidden = !c;
+  if (!c) return caja.replaceChildren();
+  var error = elem('p', { clase: 'mensaje error', id: 'pendiente-error', oculto: true });
+  var reintentar = elem('button', { texto: 'Reintentar', id: 'pendiente-reintentar' });
+  var descartar = elem('button', { texto: 'Descartar', id: 'pendiente-descartar', clase: 'claro' });
+  reintentar.addEventListener('click', function () { if (!reintentar.disabled) despachar(c, c.pendiente(), reintentar, error); });
+  descartar.addEventListener('click', function () {
+    c.descartar();
+    pintarPendiente();
+    avisar('Descartado. Fijate en la lista si había quedado guardado.');
+    document.dispatchEvent(new CustomEvent('actualizar'));
+  });
+  caja.replaceChildren(
+    elem('p', { texto: 'No pude confirmar si se guardó' + (c.pendiente().nombre ? ' «' + c.pendiente().nombre + '»' : '') +
+      '. Tocá Reintentar: no se va a cargar dos veces.' }),
+    elem('div', { clase: 'botones' }, [reintentar, descartar]), error);
+}
+
+/** Aviso corto abajo de la pantalla. */
+var relojAviso;
+function avisar(texto) {
+  var el = document.getElementById('aviso');
+  clearTimeout(relojAviso);
+  el.textContent = texto;
+  el.hidden = false;
+  relojAviso = setTimeout(function () { el.hidden = true; }, 5000);
+}
+
+function arriba() { document.documentElement.scrollTop = 0; }
+
+/** Muestra una pantalla (<section class="pantalla">) y oculta las demas. */
+function mostrar(id) {
+  document.querySelectorAll('.pantalla').forEach(function (p) { p.hidden = p.id !== id; });
+  arriba();
+}
+
+/** Crea un elemento. El texto siempre entra como texto, nunca como HTML. */
+function elem(etiqueta, o, hijos) {
+  var e = document.createElement(etiqueta);
+  if (o.id) e.id = o.id;
+  if (o.clase) e.className = o.clase;
+  if (o.texto !== undefined) e.textContent = o.texto;
+  if (o.oculto) e.hidden = true;
+  (hijos || []).forEach(function (h) { e.appendChild(h); });
+  return e;
+}
+
+/** Botones para elegir uno (rubros). alElegir recibe el texto. */
+function pintarOpciones(caja, opciones, elegida, alElegir) {
+  caja.replaceChildren.apply(caja, opciones.map(function (t) {
+    var b = elem('button', { texto: t });
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(t === elegida));
+    b.addEventListener('click', function () { alElegir(t); });
+    return b;
+  }));
 }
 </script>

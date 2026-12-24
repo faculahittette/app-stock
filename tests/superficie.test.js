@@ -33,5 +33,23 @@ test('superficie: un extraño no puede usar ninguna api_*, y no se toca la plani
 
 test('superficie: el orden en que Google carga los archivos no importa', () => {
   const app = cargarProyecto({ archivos: archivosDelProyecto().reverse() });
-  assert.equal(app.gas.api_guardarNota({ op_id: '12345678', texto: 'x' }).ok, true);
+  assert.equal(app.gas.api_guardarProducto({ op_id: '12345678', rubro: 'Otros', nombre: 'x', stock: 1 }).ok, true);
+});
+
+test('superficie: si se le ocultan los costos al empleado, ninguna api_* se los manda', () => {
+  const COSTO = 777123, app = cargarProyecto({ destino: 'prueba', costosOcultos: true });
+  const alta = { rubro: 'Otros', nombre: 'x', costo: COSTO, stock: 3 };
+  app.gas.api_guardarProducto({ ...alta, op_id: 'producto-1' });
+  assert.ok(JSON.stringify(app.gas.api_productos()).includes(COSTO), 'el dueño sí los ve');
+  app.comoUsuario('hijo@test.com');
+  const pedidos = { api_guardarProducto: { ...alta, id: 'producto-1' }, api_ajustarStock: { producto_id: 'producto-1', motivo: 'conteo', cantidad: 9 } };
+  const permitidas = [];
+  for (const n of publicas().filter((x) => x.startsWith('api_'))) {
+    const r = app.gas[n]({ op_id: 'hijo-' + n.slice(4, 12), ...pedidos[n] });
+    if (r.ok) permitidas.push(n);
+    assert.doesNotMatch(JSON.stringify(r), /costo|777123/i, n);
+  }
+  // Una api_* nueva para el empleado tiene que sumarse aca, con datos validos en `pedidos`.
+  assert.deepEqual(permitidas, ['api_productos', 'api_guardarProducto', 'api_ajustarStock']);
+  assert.doesNotMatch(app.gas.doGet().getContent(), /777123/);
 });

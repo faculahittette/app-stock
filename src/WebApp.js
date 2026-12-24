@@ -5,7 +5,10 @@ const TITULO = 'App del local';
 function doGet() {
   const usuario = usuarioActual_();
   return usuario
-    ? pagina_('App', { arranque: json_({ rol: usuario.rol, destino: despliegue_().destino }) })
+    ? pagina_('App', { arranque: json_({
+      rol: usuario.rol, veCostos: veCostos_(usuario), destino: despliegue_().destino,
+      rubros: RUBROS, recargo: RECARGO_HABITUAL
+    }) })
     : pagina_('SinPermiso', { arranque: json_({ mail: mailActual_() }) });
 }
 
@@ -18,6 +21,9 @@ function pagina_(archivo, variables) {
 
 /** JSON seguro para poner dentro de un <script>. */
 function json_(o) { return JSON.stringify(o).replace(/</g, '\\u003c'); }
+
+/** Usado por las plantillas: una regla pura del servidor, para no escribirla dos veces. */
+function incluirFuncion_(fn) { return '<script>' + fn.toString() + '</script>'; }
 
 /** Usado por las plantillas: contenido de otro .html de src/. */
 function incluir_(nombre) { return HtmlService.createHtmlOutputFromFile(nombre).getContent(); }

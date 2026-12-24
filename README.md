@@ -48,10 +48,10 @@ La primera vez, Google le pide a cada uno aceptar los permisos y puede avisar qu
 | --- | --- | --- |
 | `admin` | Sí | Sí |
 | `dueno` | Sí | No |
-| `empleado` | No | No |
+| `empleado` | Sí | No |
 
-Quien no está en `USUARIOS` ve "No tenés permisos". El empleado podría ver costos si abre la planilla:
-está aceptado (ver decisiones).
+Quien no está en `USUARIOS` ve "No tenés permisos". Para que el empleado no vea costos en la app alcanza
+con sacarlo de `PERMISOS.VEN_COSTOS`; igual podría verlos si abre la planilla.
 
 ## Comandos
 

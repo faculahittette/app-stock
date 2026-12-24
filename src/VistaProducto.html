@@ -1,0 +1,100 @@
+<section class="pantalla" id="producto" hidden>
+  <button class="volver" id="producto-volver">Volver</button>
+  <h2 id="producto-titulo"></h2>
+  <form id="producto-form">
+    <p class="etiqueta">¿De qué rubro es?</p>
+    <div class="opciones" id="p-rubros"></div>
+    <label>¿Qué es?<input id="p-nombre" maxlength="80" autocomplete="off" placeholder="Ej.: Radiador con aire"></label>
+    <label>¿Para qué autos sirve?<input id="p-autos" maxlength="300" autocomplete="off" placeholder="Ej.: Gol Trend 2008 a 2016, Voyage 2008 a 2016"></label>
+    <label id="p-stock-campo">¿Cuántos hay?<input id="p-stock" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+    <label id="p-costo-campo">Costo sin IVA<input id="p-costo" inputmode="decimal" autocomplete="off"></label>
+    <label>Precio de venta con IVA<input id="p-precio" inputmode="decimal" autocomplete="off"></label>
+    <button type="button" class="claro" id="p-sugerido" hidden></button>
+    <details id="p-mas">
+      <summary>Más datos (se pueden completar después)</summary>
+      <label>Marca del repuesto<input id="p-marca" maxlength="40" autocomplete="off"></label>
+      <label>Código. Si tiene más de uno, separalos con coma<input id="p-codigo" maxlength="80" autocomplete="off"></label>
+      <label>Avisame cuando queden<input id="p-minimo" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+    </details>
+    <p class="mensaje error" id="producto-error" hidden></p>
+    <button id="producto-guardar">Guardar</button>
+    <button type="button" class="claro" id="producto-baja" hidden>Ya no lo vendo</button>
+  </form>
+</section>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var carga = crearCarga('api_guardarProducto');
+  var actual = null, rubro = '';
+  var TEXTOS = ['nombre', 'autos', 'marca', 'codigo'], NUMEROS = ['stock', 'costo', 'precio', 'minimo'];
+
+  function pintarRubros() {
+    pintarOpciones($('p-rubros'), ARRANQUE.rubros, rubro, function (r) { rubro = r; pintarRubros(); });
+  }
+
+  /** Con producto: cambia ese. Sin producto: carga uno nuevo, y despues otro, en el mismo rubro. */
+  window.abrirProducto = function (p, enRubro) {
+    actual = p;
+    rubro = p ? p.rubro : enRubro || rubro;
+    $('producto-titulo').textContent = p ? 'Cambiar datos' : 'Producto nuevo';
+    TEXTOS.forEach(function (c) { $('p-' + c).value = p ? p[c] : ''; });
+    NUMEROS.forEach(function (c) { $('p-' + c).value = p && p[c] !== undefined && p[c] !== '' ? String(p[c]).replace('.', ',') : ''; });
+    if (!p) { $('p-stock').value = '1'; $('p-minimo').value = '1'; }
+    $('p-stock-campo').hidden = !!p;
+    $('p-costo-campo').hidden = !ARRANQUE.veCostos;
+    $('producto-baja').hidden = !p;
+    $('producto-baja').dataset.armado = '';
+    $('producto-baja').textContent = 'Ya no lo vendo';
+    $('p-mas').open = !!p;
+    mostrarError($('producto-error'), '');
+    pintarRubros();
+    sugerir();
+    mostrar('producto');
+  };
+
+  function sugerir() {
+    var costo = numeroDe($('p-costo').value), precio = costo > 0 ? precioSugerido_(costo, ARRANQUE.recargo) : 0;
+    $('p-sugerido').hidden = !precio || precio === numeroDe($('p-precio').value);
+    $('p-sugerido').textContent = 'Usar ' + plata(precio) + ' (' + ARRANQUE.recargo + '% de recargo)';
+    $('p-sugerido').dataset.precio = precio;
+  }
+
+  /** null si hay un numero que no se entiende: ya quedo avisado. */
+  function leerFormulario() {
+    var d = { rubro: rubro, activo: true }, mal = '';
+    if (actual) d.id = actual.id;
+    TEXTOS.forEach(function (c) { d[c] = $('p-' + c).value; });
+    NUMEROS.forEach(function (c) {
+      if ($('p-' + c).closest('label').hidden) return;
+      d[c] = numeroDe($('p-' + c).value);
+      if (d[c] !== d[c] && !mal) mal = $('p-' + c).value;
+    });
+    if (mal) mostrarError($('producto-error'), 'No entiendo el número «' + mal + '». Escribilo así: 149.000');
+    return mal ? null : d;
+  }
+
+  $('producto-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var d = leerFormulario();
+    if (d) enviar(carga, d, $('producto-guardar'), $('producto-error'));
+  });
+  $('producto-baja').addEventListener('click', function () {
+    var b = $('producto-baja');
+    if (!b.dataset.armado) { b.dataset.armado = 'si'; b.textContent = 'Sí, sacarlo de la lista'; return; }
+    var d = leerFormulario();
+    if (d) { d.activo = false; enviar(carga, d, b, $('producto-error')); }
+  });
+  $('p-costo').addEventListener('input', sugerir);
+  $('p-precio').addEventListener('input', sugerir);
+  $('p-sugerido').addEventListener('click', function () {
+    $('p-precio').value = Number($('p-sugerido').dataset.precio).toLocaleString('es-AR');
+    sugerir();
+  });
+  $('producto-volver').addEventListener('click', function () { mostrar(actual ? 'detalle' : 'lista'); });
+  document.addEventListener('guardado', function (ev) {
+    if (ev.detail.fn !== carga.fn || $('producto').hidden) return;
+    if (actual) mostrar('detalle'); else { abrirProducto(null); $('p-nombre').focus(); }
+  });
+})();
+</script>

@@ -8,7 +8,7 @@ La app se arma con Google Sheets y Apps Script, en siete etapas, y cada etapa qu
 
 | Tema | Respuesta | Qué implica en la app |
 | --- | --- | --- |
-| Usuarios | Dueño, hijo y Facundo como administrador | Tres cuentas autorizadas y dos vistas: con y sin costos |
+| Usuarios | Dueño, hijo y Facundo como administrador | Tres cuentas autorizadas. Los tres ven todo; se le puede ocultar los costos al hijo si el dueño lo pide |
 | Dispositivos | Compu y celular | Las mismas pantallas en los dos; en la compu, teclado y Enter |
 | Volumen | Unas 1.000 unidades en total, o menos | El catálogo entra completo en el teléfono y la búsqueda es instantánea |
 | Internet | Estable | No hace falta modo sin conexión |
@@ -42,7 +42,7 @@ El ADR de `gastos_mensuales` pide reevaluar el Sheet cuando hay más de dos pers
 - El servidor compara el mail con la lista autorizada **antes de tocar la planilla**. Quien no está ve «No tenés permisos» y nada más.
 - Google pide aceptar permisos la primera vez, antes de mostrar cualquier pantalla de la app. Eso también le pasa a alguien sin acceso.
 - La lista vive en la configuración del script, no en la planilla, porque un desconocido no puede leer la planilla.
-- Cada función del servidor controla el rol y **quita los costos de la respuesta** del empleado. No alcanza con ocultarlos en la pantalla.
+- Cada función del servidor controla el rol y puede **quitar los costos de la respuesta** según el rol. Hoy los tres los ven. Si se le ocultan al hijo, no alcanza con ocultarlos en la pantalla.
 - **Ojo con la compu del mostrador:** si padre e hijo comparten la sesión de Google, la app no los distingue. Para separar roles, cada uno necesita su perfil de Chrome.
 
 ### Tres cambios respecto del brief
@@ -68,14 +68,14 @@ Revisado en el commit `eab2146`, el de referencia. Sus 395 tests pasan.
 
 ## Carga fácil
 
-La pantalla de entrada tiene tres botones grandes: **Vendí**, **Gasté** y **Compré**. Los números y los listados quedan en un segundo plano.
+La pantalla de entrada tiene tres botones grandes: **Vendí**, **Gasté** y **Compré**. Abajo hay cinco pestañas: Inicio, Vender, Comprar, Stock y Plata, que muestra lo que entró y salió por mes.
 
 | Operación | Pasos | Lo que ya viene completo |
 | --- | --- | --- |
 | Venta | Buscar, tocar el producto, tocar el medio de pago | Fecha de hoy, cantidad 1, precio |
 | Gasto frecuente | Tocar «Luz», confirmar el monto | Categoría, fecha, último monto |
 | Gasto fijo | Responder «¿Pagaste el alquiler?» | Monto del mes anterior |
-| Compra | Elegir proveedor, tocar productos, cargar cantidad y costo | Último costo; propone el precio nuevo |
+| Compra | Tocar todos los productos de la compra, escribir la cantidad y el costo de cada uno, tocar el medio de pago | Último costo; propone el precio nuevo |
 
 Reglas que hacen que no abandone:
 
@@ -160,14 +160,13 @@ El IVA que cobra no es ganancia: se paga a ARCA, descontando el de las compras. 
 
 | Hoja | Contenido |
 | --- | --- |
-| `productos` | Datos, precio, recargo, stock mínimo, y stock y costo promedio ya calculados |
-| `aplicaciones`, `equivalencias` | Autos compatibles y códigos alternativos |
+| `productos` | Datos, autos compatibles, códigos, costo, precio y stock mínimo |
 | `operaciones`, `operacion_items` | Ventas, compras, cambios, gastos y retiros, con sus renglones |
-| `stock_mov`, `caja_mov` | Libros donde solo se agregan filas |
+| `stock_mov`, `caja_mov` | Libros donde solo se agregan filas. El stock es la suma de `stock_mov` |
 | `gastos_fijos`, `proveedores`, `config` | Gastos recurrentes, proveedores, rubros y recargos |
 | `pedidos`, `presupuestos` | Se crean en la etapa 6 |
 
-Nada se borra: se anula con un movimiento inverso, y queda quién y cuándo. Todas las noches una tarea compara el stock guardado con la suma de los movimientos y avisa si difieren.
+Nada se borra: se anula con un movimiento inverso, y queda quién y cuándo.
 
 ## Pruebas
 
@@ -188,7 +187,7 @@ Cada regla lleva primero el test que falla y después el código. Nada se despli
 
 - Un mail no autorizado ve «No tenés permisos» y no se lee ni una celda.
 - Un mail no autorizado que llama directo a una función del servidor también es rechazado.
-- Ninguna respuesta al empleado contiene costos ni ganancias. El test recorre **todas** las funciones, así una nueva no se escapa.
+- Si se le ocultan los costos al empleado, ninguna respuesta los contiene. El test recorre **todas** las funciones, así una nueva no se escapa.
 
 **Guardar**
 
@@ -277,6 +276,6 @@ La 1 es la más delicada: como inscripto tiene que facturar. Si ya carga cada ve
 | --- | --- |
 | No la usa porque cargar cansa | Probar con él desde la etapa 0 y medir el tiempo de cada venta |
 | El conteo inicial nunca se termina | Contar por rubro y empezar a vender sin tener todo cargado |
-| Alguien edita la planilla a mano y rompe algo | No compartir el link, verificar el stock cada noche y respaldar cada semana |
+| Alguien edita la planilla a mano y rompe algo | No compartir el link y respaldar cada semana |
 | La app queda en la cuenta personal de Facundo | Decidir la cuenta definitiva antes de la etapa 7; pasarla después probablemente cambie el link |
 | No hay ningún registro previo para comparar | El conteo inicial es la base; en la etapa 7 se recuentan 20 productos al azar |

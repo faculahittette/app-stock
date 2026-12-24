@@ -1,7 +1,8 @@
 # Pendientes
 
 ## Etapa 0: diseño
-- [ ] Facundo aprueba la maqueta (idealmente después de mostrársela al dueño)
+- [x] Facundo aprobó la maqueta de Inicio, Vender y Stock (24/12)
+- [ ] OK a Comprar y Plata, antes de la etapa 4
 
 ## Etapa 1: base
 - [x] Permisos, guardado sin duplicados, tests y CI
@@ -14,11 +15,14 @@
 - [ ] Probar en el celular con modo avión
 
 ## Etapa 2: productos y stock
-- [ ] Al sumar costos: sacarlos de toda respuesta al empleado, con un test que recorra todas las `api_*`
-- [ ] Sacar la pantalla y la hoja `notas`
-- [ ] Respaldo semanal con `Spreadsheet.copy`, y probar cómo se restaura
+- [x] Catálogo, búsqueda, alta, conteo, roturas y baja
+- [ ] La autoprueba pasa en Google con los productos (4 comprobaciones, app de prueba)
+- [ ] El dueño encuentra 5 productos reales sin ayuda
+- [ ] Facundo da el OK: pasar de `prueba` a `main`
+- [ ] Borrar a mano la hoja `notas` de las dos planillas (ya no se usa)
 
 ## Etapa 3: ventas
+- [ ] Respaldo semanal con `Spreadsheet.copy`, y probar cómo se restaura
 - [ ] Venta igual a otra de hace menos de un minuto: preguntar "¿Es otra venta igual?". El `op_id` no lo cubre,
   porque es una carga nueva (propuesto a Facundo el 24/12)
 
