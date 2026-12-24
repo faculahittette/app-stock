@@ -23,9 +23,9 @@
 
 ## Etapa 3: ventas
 - [x] Venta, manguera, algo sin cargar, anulación, cambio por falla, «Para pedir», aviso de venta repetida, respaldo
-- [ ] La autoprueba pasa en Google (5 comprobaciones) y aparece el respaldo en Drive
+- [x] La autoprueba pasa en Google (24/12, 5 de 5) y el respaldo apareció en Drive
 - [ ] El dueño carga una venta en menos de 15 segundos
-- [ ] Facundo da el OK: pasar de `prueba` a `main`
+- [x] OK de Facundo y pasada a `main` (24/12)
 - [ ] Probar cómo se restaura un respaldo
 
 ## Etapa 4: compras, gastos y caja
