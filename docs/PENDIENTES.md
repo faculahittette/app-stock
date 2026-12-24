@@ -7,7 +7,7 @@
 ## Etapa 1: base
 - [x] Permisos, guardado sin duplicados, tests y CI
 - [x] Las dos apps desplegadas y `USUARIOS` cargado
-- [ ] Facundo: compartir las planillas como editor con quienes las van a usar
+- [x] El dueño es editor de las dos planillas (24/12)
 - [x] Un push de Claude llega solo a la app real, con el mismo link (24/12, versión 3)
 - [x] La autoprueba pasa en Google (24/12, 3 de 3 en la app de prueba)
 - [x] Una cuenta que no está en `USUARIOS` ve "No tenés permisos" (24/12)
@@ -39,6 +39,11 @@
 ## Etapa 5: resultado
 - [x] Plata avisa cuántas ventas quedaron sin costo conocido
 - [ ] Lo mismo en Inicio, con el stock valorizado
+
+## Etapa 7: antes de cargar el stock real
+- [ ] Pasar la propiedad de las planillas a la cuenta del dueño; Facundo queda como editor (pausado por Facundo hasta
+  terminar la app). Compartir > Transferir propiedad, y él acepta por mail; el script sigue a la planilla. Primero la
+  de prueba: después, abrir la app con el mismo link y hacer un deploy. Si anda, la real
 
 ## Cada tanto
 - [ ] Versiones guardadas de Apps Script: el máximo es 200 por proyecto (el deploy avisa desde la 150)
