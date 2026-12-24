@@ -5,10 +5,11 @@
 
 ## Etapa 1: base
 - [x] Permisos, guardado sin duplicados, tests y CI
-- [ ] Facundo: terminar la puesta en marcha (falta la app de prueba, `USUARIOS` y compartir las planillas)
+- [x] Las dos apps desplegadas y `USUARIOS` cargado
+- [ ] Facundo: compartir las planillas como editor con quienes las van a usar
 - [x] Un push de Claude llega solo a la app real, con el mismo link (24/12, versión 3)
-- [ ] La autoprueba pasa en Google (app de prueba, con rol admin)
-- [ ] Una cuenta ajena ve "No tenés permisos"
+- [x] La autoprueba pasa en Google (24/12, 3 de 3 en la app de prueba)
+- [x] Una cuenta que no está en `USUARIOS` ve "No tenés permisos" (24/12)
 - [ ] Probar en el celular: guardar, doble toque y modo avión
 
 ## Etapa 2: productos y stock
