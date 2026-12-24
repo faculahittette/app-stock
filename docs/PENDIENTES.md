@@ -6,7 +6,7 @@
 ## Etapa 1: base
 - [x] Permisos, guardado sin duplicados, tests y CI
 - [ ] Facundo: puesta en marcha del README
-- [ ] Un push de Claude llega solo a la app
+- [ ] Un push de Claude y un merge llegan solos a la app, con el mismo link
 - [ ] La autoprueba pasa en Google (app de prueba, con rol admin)
 - [ ] Una cuenta ajena ve "No tenés permisos"
 - [ ] Probar en el celular: guardar, doble toque y modo avión

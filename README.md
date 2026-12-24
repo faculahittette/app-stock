@@ -14,11 +14,11 @@ Hace falta Node 22 o más. Se crean dos apps separadas, cada una con su planilla
 1. Activar la **Google Apps Script API** en <https://script.google.com/home/usersettings>, con la cuenta dueña.
 2. En la terminal:
 
-   ```powershell
+   ```
    git clone https://github.com/faculahittette/app-stock
    cd app-stock
    npm install
-   npx clasp login                # se saltea si ya se hizo con esta cuenta
+   npx clasp login
    npm run preparar -- prueba
    npm run preparar -- main
    git add deploy.json
@@ -26,10 +26,10 @@ Hace falta Node 22 o más. Se crean dos apps separadas, cada una con su planilla
    git push
    ```
 
-   `preparar` crea la planilla, sube el código y anota los ids en `deploy.json`. Los ids no son secretos.
+   Si ya se entró a clasp con esta cuenta, `npx clasp login` se saltea. `preparar` crea la planilla, sube el código y anota los ids en `deploy.json`. Los ids no son secretos.
    Si se corta, se puede volver a correr: sigue con la misma planilla.
 3. En GitHub, *Settings → Secrets and variables → Actions → New repository secret*: nombre `CLASPRC_JSON`,
-   valor el contenido de `%USERPROFILE%\.clasprc.json`. **No pegarlo en ningún otro lado:** da acceso a los
+   valor el contenido de `~/.clasprc.json` (Mac: `pbcopy < ~/.clasprc.json` lo copia; Windows: `%USERPROFILE%\.clasprc.json`). **No pegarlo en ningún otro lado:** da acceso a los
    proyectos de Apps Script de la cuenta.
 4. En cada proyecto (el link lo muestra `preparar`): *Configuración del proyecto → Propiedades de la secuencia
    de comandos → Agregar*. Propiedad `USUARIOS`, valor con este formato:
@@ -61,5 +61,7 @@ npm run preparar -- prueba  # crea una app en Google (una sola vez por destino)
 npm run deploy              # lo corre GitHub Actions; necesita DEPLOY_TARGET
 ```
 
-Push a `main` despliega la app real; push a `prueba`, la de prueba. Solo despliega si cambió la app.
+Todo lo que llega a `main`, por push o por merge, despliega la app real si pasan los tests; lo que llega a
+`prueba`, la de prueba. El link no cambia nunca. Si solo cambió documentación, no despliega. Para forzarlo:
+*Actions → CI → Run workflow*.
 Para volver atrás: `git revert` y push.

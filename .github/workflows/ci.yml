@@ -1,8 +1,9 @@
 name: CI
 
-# Tests en cada push y PR. Si pasan, main despliega la app real y prueba la de
-# prueba, pero solo cuando cambio la app: cada deploy gasta una de las 200
-# versiones que Google guarda por proyecto.
+# Tests en cada push y PR. Si pasan, todo lo que llega a main (push o merge)
+# despliega la app real, y lo que llega a prueba, la de prueba. El link no cambia:
+# se actualiza siempre la misma implementacion. scripts/deploy.mjs no despliega si
+# la app no cambio: cada deploy gasta una de las 200 versiones que guarda Google.
 on:
   push:
   pull_request:
@@ -32,21 +33,15 @@ jobs:
       - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
 
-      - name: Ver si hay que desplegar
+      - name: Ver si está configurado
         id: ver
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
-          ANTES: ${{ github.event.before }}
-          EVENTO: ${{ github.event_name }}
         run: |
           saltear() { echo "::notice title=Sin deploy::$1"; echo "ir=false" >> "$GITHUB_OUTPUT"; exit 0; }
           [ -n "$CLASPRC_JSON" ] || saltear "Falta el secreto CLASPRC_JSON (README, Puesta en marcha)."
           if jq -e --arg d "$DEPLOY_TARGET" '.[$d] | any(.[]; startswith("REEMPLAZAR"))' deploy.json > /dev/null; then
             saltear "Faltan los ids de $DEPLOY_TARGET en deploy.json (README, Puesta en marcha)."
-          fi
-          if [ "$EVENTO" = push ] && git cat-file -e "$ANTES^{commit}" 2>/dev/null &&
-             git diff --quiet "$ANTES" "$GITHUB_SHA" -- src scripts deploy.json package-lock.json; then
-            saltear "No cambió la app."
           fi
           echo "ir=true" >> "$GITHUB_OUTPUT"
 
@@ -59,7 +54,7 @@ jobs:
         if: steps.ver.outputs.ir == 'true'
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          DEPLOY_FORZAR: ${{ github.event_name == 'workflow_dispatch' }}   # boton "Run workflow"
         run: |
           printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
-          export DEPLOY_DESC="$(git log -1 --format='%s' | cut -c1-80) (${GITHUB_SHA::7})"
           npm run deploy

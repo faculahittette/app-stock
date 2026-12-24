@@ -42,6 +42,44 @@ test('deploy: si clasp no responde JSON, es un error aunque termine en 0', async
   assert.deepEqual(leerJson('[]', 'push'), []);
 });
 
+test('version: el commit desplegado se lee de la implementación del link, no de otra', async () => {
+  const { desplegado, descripcionDe } = await import('../scripts/version.mjs');
+  const sha = 'a'.repeat(40), otro = 'b'.repeat(40);
+  const lista = [{ deploymentId: 'head', description: '' }, { deploymentId: 'd2', description: descripcionDe({ sha: otro, asunto: 'x' }) },
+    { deploymentId: 'd1', description: descripcionDe({ sha, asunto: 'ñ'.repeat(200) }) }];
+  assert.equal(desplegado(CONFIG.main, () => lista), sha);
+  assert.equal(desplegado(CONFIG.main, () => [{ deploymentId: 'd1', description: 'Primera versión' }]), '');
+  assert.throws(() => desplegado(CONFIG.main, () => []), /No existe la implementación/);
+});
+
+test('version: despliega si cambió la app desde lo desplegado, con push o con merge, y no por documentación', async () => {
+  const { appCambio, commitActual } = await import('../scripts/version.mjs');
+  const { execFileSync } = require('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'version-'));
+  const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd: dir, stdio: 'pipe' });
+  const commit = (archivo, texto) => {
+    fs.mkdirSync(path.dirname(path.join(dir, archivo)), { recursive: true });
+    fs.writeFileSync(path.join(dir, archivo), texto);
+    git('add', '-A'); git('commit', '-qm', texto);
+    return commitActual(dir).sha;
+  };
+  git('init', '-qb', 'main');
+  const base = commit('src/A.js', 'uno');
+  assert.equal(appCambio(base, dir), false);
+  commit('docs/x.md', 'docs');
+  assert.equal(appCambio(base, dir), false);
+  git('checkout', '-qb', 'cambio');
+  commit('src/A.js', 'dos');
+  git('checkout', '-q', 'main');
+  assert.equal(appCambio(base, dir), false);
+  git('merge', '-q', '--no-ff', '-m', 'merge', 'cambio');
+  assert.equal(appCambio(base, dir), true);
+  commit('docs/x.md', 'más docs');          // el deploy del merge no llego a correr
+  assert.equal(appCambio(base, dir), true);
+  assert.equal(appCambio('', dir), true);
+  assert.equal(appCambio('c'.repeat(40), dir), true);
+});
+
 function carpeta() {
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'subir-'));
   fs.mkdirSync(path.join(raiz, 'src'));
