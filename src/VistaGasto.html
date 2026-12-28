@@ -14,7 +14,7 @@
     <p class="etiqueta">¿Cuándo fue?</p>
     <div class="opciones" id="g-dias"></div>
     <label id="g-fecha-campo" hidden>¿Qué día?<input id="g-fecha" type="date"></label>
-    <p class="etiqueta">¿Cómo pagaste?</p>
+    <p class="etiqueta" id="g-pregunta"></p>
     <div class="cobro" id="g-medios"></div>
     <p class="mensaje error" id="gasto-error" hidden></p>
   </div>
@@ -25,17 +25,20 @@
   var $ = function (id) { return document.getElementById(id); };
   var PANTALLAS = {
     gasto: { titulo: '¿En qué gastaste?', ayuda: '' },
-    retiro: { titulo: '¿Cuánto sacaste?', ayuda: 'No cuenta como gasto del local: solo baja la plata que hay.' },
+    retiro: { titulo: '¿Cuánto sacaste?', pregunta: '¿De dónde la sacaste?', ayuda: 'No cuenta como gasto del local: solo baja la plata que hay.' },
     iva: { titulo: '¿Cuánto pagaste de IVA?', ayuda: 'El IVA ya se descuenta de la ganancia: acá solo baja la plata que hay.' }
   };
   var carga = crearCarga('api_anotarSalida'), baja = crearCarga('api_dejarDeRepetir');
   var correccion = cartelDeCorreccion($('g-corrigiendo'), function () { volver('inicio'); }, $('g-medios'));
+  var origen = 'inicio';     // a donde vuelve «Volver»
   var tipo = 'gasto', conocidos = [], dia = selectorDeDia($('g-dias'), $('g-fecha-campo')), repetidas = crearGuardiaDeRepetidos();
 
   /** `datos`: { detalle, monto, repite, fecha } para llegar con el formulario lleno. */
   function abrir(queTipo, datos) {
     correccion.terminar();
     tipo = queTipo;
+    origen = pantallaActual() === 'plata' ? 'plata' : 'inicio';
+    $('g-pregunta').textContent = PANTALLAS[tipo].pregunta || '¿Cómo pagaste?';
     // Sacar plata con la tarjeta no existe.
     botonesDeMedios($('g-medios'), guardar, ARRANQUE.medios.filter(function (m) { return tipo !== 'retiro' || m !== 'Tarjeta'; }));
     $('gasto-titulo').textContent = PANTALLAS[tipo].titulo;
@@ -133,7 +136,7 @@
     if (g) $('g-repite').checked = g.fijo;
   });
   $('g-otro').addEventListener('click', function () { formulario({}); });
-  $('gasto-volver').addEventListener('click', function () { volver('inicio'); });
+  $('gasto-volver').addEventListener('click', function () { volver(origen); });
   document.addEventListener('inicio', function (ev) { conocidos = ev.detail.gastos; pintarConocidos(); });
   document.addEventListener('guardado', function (ev) {
     if (ev.detail.fn === carga.fn) alGuardar(ev.detail.datos, ev.detail.respuesta);

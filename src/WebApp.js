@@ -7,7 +7,7 @@ function doGet() {
   return usuario
     ? pagina_('App', { arranque: json_({
       rol: usuario.rol, veCostos: veCostos_(usuario), destino: despliegue_().destino,
-      rubros: RUBROS, medios: MEDIOS, recargo: RECARGO_HABITUAL, facturas: facturas_()
+      rubros: RUBROS, medios: MEDIOS, recargo: RECARGO_HABITUAL, facturas: facturas_(), local: nombreDelLocal_()
     }) })
     : pagina_('SinPermiso', { arranque: json_({ mail: mailActual_() }) });
 }
@@ -21,6 +21,9 @@ function pagina_(archivo, variables) {
 
 /** 149000.5 -> '149.000,50'. Pura; la usa tambien la pantalla. */
 function miles_(n) { return Number(n).toLocaleString('es-AR', n % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {}); }
+
+/** Para los mensajes. Se carga en las propiedades del script: el repo es publico. */
+function nombreDelLocal_() { return PropertiesService.getScriptProperties().getProperty('NOMBRE_LOCAL') || ''; }
 
 /** JSON seguro para poner dentro de un <script>. */
 function json_(o) { return JSON.stringify(o).replace(/</g, '\\u003c'); }

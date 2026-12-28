@@ -63,7 +63,7 @@ test('no había: con algo buscado es un toque; en «Para pedir» se ve, se borra
   p.tocar('pedir-ver');
   const enlaces = [...p.$('mandar').querySelectorAll('a')];
   assert.deepEqual(enlaces.map((a) => a.textContent), ['Mandar los demás por WhatsApp (1)', 'Mandar a Sur por WhatsApp (1)']);
-  assert.equal(textoDe(enlaces[1]), 'Hola, necesito reponer:\n- A');
+  assert.equal(textoDe(enlaces[1]), 'Hola, necesito reponer:\n- 2 x A');
   assert.match(p.$('perdidos-lista').textContent, /radiador uno1 vez/);
   tocar(p, 'perdidos-lista', 'Borrar');
   await p.esperar(80);

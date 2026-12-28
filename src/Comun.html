@@ -153,9 +153,27 @@ function avisar(texto, accion) {
   relojAviso = setTimeout(function () { caja.hidden = true; }, accion ? 10000 : 5000);
 }
 
+function esCampoDePlata(campo) {
+  return !!campo.getAttribute && (campo.getAttribute('inputmode') || campo.inputMode) === 'decimal';
+}
+
+/**
+ * Los puntos de miles mientras se escribe al final. Solo cuando no hay duda: un punto
+ * escrito por la persona ('10.5') no se toca. En captura, para que los demas lean bien.
+ */
+document.addEventListener('input', function (ev) {
+  var campo = ev.target;
+  if (!esCampoDePlata(campo) || campo.selectionStart !== campo.value.length) return;
+  var v = campo.value, antes = campo.dataset.miles || '';
+  var sinPuntos = /^\d{4,}$/.test(v) || /^\d{1,3}(\.\d{3})*\.?\d{4}$/.test(v);
+  var borrando = v.length < antes.length && antes.indexOf(v) === 0 && v.indexOf(',') === -1;
+  if (sinPuntos || borrando) campo.value = miles_(Number(v.replace(/\./g, '')));
+  campo.dataset.miles = campo.value;
+}, true);
+
 /** Al salir de un campo de plata queda con los puntos de miles. */
 document.addEventListener('focusout', function (ev) {
-  var campo = ev.target, n = campo.getAttribute && (campo.getAttribute('inputmode') || campo.inputMode) === 'decimal' ? numeroDe(campo.value) : '';
+  var campo = ev.target, n = esCampoDePlata(campo) ? numeroDe(campo.value) : '';
   if (n !== '' && n === n) campo.value = miles_(n);
 });
 

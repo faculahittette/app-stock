@@ -37,6 +37,8 @@ Hace falta Node 22 o más. Se crean dos apps separadas, cada una con su planilla
    ```
    ana@gmail.com:admin, beto@gmail.com:dueno, caro@gmail.com:empleado
    ```
+   Opcional: propiedad `NOMBRE_LOCAL`, el nombre que aparece en los mensajes de WhatsApp. No va en el código
+   porque este repo es público.
 5. Compartir cada planilla, como **editor**, con esas mismas personas.
 
 La primera vez, Google le pide a cada uno aceptar los permisos y puede avisar que la app no está verificada

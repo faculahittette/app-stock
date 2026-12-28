@@ -42,6 +42,8 @@ Las del negocio y su explicación están en `PLAN.md`. Acá, las técnicas y los
 | 28/12/2026 | La planilla se lee entera de una vez, se reutiliza hasta escribir, y ante la cuota de Google se reintenta | Con una lectura por hoja, unas pocas cargas seguidas superaban las 60 por minuto |
 | 28/12/2026 | El movimiento de caja muestra lo contado, no la diferencia | La persona veía un número que no había escrito |
 | 28/12/2026 | El retiro no ofrece tarjeta; «¿Cuándo fue?» va antes de los botones que guardan | Salió de la prueba en el celular |
+| 28/12/2026 | El nombre del local va en la propiedad `NOMBRE_LOCAL`, no en el código | El repo es público |
+| 28/12/2026 | La lista de faltantes pide lo necesario para volver a superar el mínimo | Se puede editar en WhatsApp antes de mandar |
 
 ## Supuestos sin confirmar
 

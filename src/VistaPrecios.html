@@ -70,7 +70,7 @@
     volver('lista');
     // Deshacer es el mismo cambio al reves. El propio deshacer no vuelve a ofrecerlo.
     if (nombre !== 'Cambio de precios') { avisar('Precios como estaban.'); return; }
-    avisar('Cambiados ' + cuantos(hechos.length, 'precio', 'precios') + '.', { texto: 'Deshacer', alTocar: function () {
+    avisar((hechos.length === 1 ? 'Cambiado ' : 'Cambiados ') + cuantos(hechos.length, 'precio', 'precios') + '.', { texto: 'Deshacer', alTocar: function () {
       enviar(carga, { nombre: 'Deshacer precios', cambios: hechos.map(function (c) {
         return { producto_id: c.producto_id, antes: c.precio, precio: c.antes };
       }) }, elem('button', {}), $('pp-error'));

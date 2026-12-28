@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var baja = crearCarga('api_borrarPresupuesto');
+  var baja = crearCarga('api_borrarPresupuesto'), dibujado = '';
 
   function tarjeta(p) {
     var mandar = elem('a', { clase: 'boton secundario', texto: 'Mandar por WhatsApp' });
@@ -34,6 +34,9 @@
     var l = ev.detail.presupuestos;
     $('pr-actualizando').hidden = true;
     $('pr-vacio').hidden = !!l.length;
+    // Volver a dibujar lo mismo desarmaria un «¿Borrar?» a medio tocar.
+    if (JSON.stringify(l) === dibujado) return;
+    dibujado = JSON.stringify(l);
     $('pr-lista').replaceChildren.apply($('pr-lista'), l.map(tarjeta));
   });
   document.addEventListener('trayendo', function () {

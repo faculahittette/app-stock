@@ -237,7 +237,7 @@ test('detalle: cambiar datos vuelve a la ficha con lo nuevo; dar de baja vuelve 
   const p = await abrir(app);
   p.$('productos').querySelector('button').click();
   p.tocar('editar');
-  assert.equal(p.$('p-precio').value, '1234,5');
+  assert.equal(p.$('p-precio').value, '1.234,50');
   assert.equal(p.$('p-stock-campo').hidden, true);
   p.escribir('p-precio', '2.000');
   p.tocar('producto-guardar');

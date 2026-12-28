@@ -75,7 +75,7 @@ var precioManguera = '';
   function pintarCarro() {
     if (!carro.length) presupuesto = '';
     $('carro').hidden = !carro.length;
-    $('de-presupuesto').hidden = !presupuesto;
+    $('de-presupuesto').hidden = !presupuesto || !!correccion.ref();
     $('renglones').replaceChildren.apply($('renglones'), carro.map(renglon));
     pintarTotal();
     mostrarError($('venta-error'), '');

@@ -31,7 +31,7 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var reclamo = crearCarga('api_resolverFalla');
-  var pedido = 0, mes = null;
+  var pedido = 0, mes = null, perdidos = 0;
 
   function traer() {
     var turno = ++pedido;
@@ -49,6 +49,8 @@
       $('ir-presupuestos').hidden = !r.presupuestos.length;
       $('ir-presupuestos').textContent = 'Presupuestos sin vender: ' + r.presupuestos.length;
       mes = r.mes;
+      perdidos = r.perdidos.length;
+      pintarPedir();
       pintarMes();
       $('fijos').replaceChildren.apply($('fijos'), r.fijos.map(fijo));
       document.dispatchEvent(new CustomEvent('inicio', { detail: r }));
@@ -113,9 +115,11 @@
 
   function pintarPedir() {
     var l = catalogo.productos.filter(faltaPedir), sin = l.filter(function (p) { return p.stock < 1; }).length;
-    $('pedir').hidden = !l.length;
-    $('pedir-texto').textContent = 'Para pedir: ' + cuantos(l.length, 'producto', 'productos') + '. ' +
-      [sin && sin + ' sin stock', l.length - sin && (l.length - sin) + ' por terminarse'].filter(Boolean).join(', ') + '.';
+    $('pedir').hidden = !l.length && !perdidos;
+    $('pedir-texto').textContent = [
+      l.length && 'Para pedir: ' + cuantos(l.length, 'producto', 'productos') + '. ' +
+        [sin && sin + ' sin stock', l.length - sin && (l.length - sin) + ' por terminarse'].filter(Boolean).join(', ') + '.',
+      perdidos && 'Te pidieron y no había: ' + cuantos(perdidos, 'cosa', 'cosas') + '.'].filter(Boolean).join(' ');
   }
 
   $('ir-vender').addEventListener('click', function () { irAVender(); });

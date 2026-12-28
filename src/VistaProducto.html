@@ -40,7 +40,7 @@
     rubro = p ? p.rubro : enRubro || rubro;
     $('producto-titulo').textContent = p ? 'Cambiar datos' : 'Producto nuevo';
     TEXTOS.forEach(function (c) { $('p-' + c).value = p ? p[c] : ''; });
-    NUMEROS.forEach(function (c) { $('p-' + c).value = p && p[c] !== undefined && p[c] !== '' ? String(p[c]).replace('.', ',') : ''; });
+    NUMEROS.forEach(function (c) { $('p-' + c).value = p && p[c] !== undefined && p[c] !== '' ? miles_(p[c]) : ''; });
     if (!p) { $('p-stock').value = '1'; $('p-minimo').value = '1'; }
     $('p-stock-campo').hidden = !!p;
     $('p-costo-campo').hidden = !ARRANQUE.veCostos;

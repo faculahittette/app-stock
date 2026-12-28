@@ -71,6 +71,7 @@ body:not(:has(#inicio:not([hidden]))) #autoprueba { display: none; }
 .botones a.boton { flex: 1 1 140px; }
 .linea { display: block; }
 .mes { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mes button:disabled { visibility: hidden; }     /* no hay otro mes para ese lado */
 #autoprueba { margin-top: 56px; }
 #autoprueba li { padding: 12px 0; }
 .fila { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 68px; padding: 12px 0;

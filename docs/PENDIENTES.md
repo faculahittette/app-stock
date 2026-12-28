@@ -31,7 +31,7 @@
 ## Etapa 4: compras, gastos y Plata (en `prueba`)
 - [x] Compras, gastos, gastos de todos los meses, retiros, pago de IVA, caja y pestaña Plata
 - [x] Anular y corregir desde la app, también cargas viejas (Plata las lista todas)
-- [ ] La autoprueba pasa en Google (7 comprobaciones, app de prueba)
+- [x] La autoprueba pasa en Google (7 comprobaciones, app de prueba, 28/12)
 - [x] Revisión de Opus: plata, stock y permisos, y sus correcciones
 - [ ] Facundo: un día completo de prueba cierra sin diferencias; después pasa a `main`
 - [x] Gastos con factura A (restan sin IVA)
@@ -48,8 +48,10 @@
 ## Prueba del 28/12
 - [x] Caja, compra con IVA, precio propuesto, corregir y anular, factura A, presupuesto y suba de precios (Facundo)
 - [x] Corregido lo que falló: cuota de Google, botones de confirmar, datos viejos tras guardar y detalles de pantalla
-- [ ] Volver a correr la autoprueba en Google y confirmar las 7
-- [ ] Decidir si el WhatsApp del presupuesto lleva el nombre del local y del cliente (falta el nombre del local)
+- [x] La autoprueba pasa en Google (7 de 7, dos corridas)
+- [x] Segunda ronda: corregidos los detalles; los WhatsApp llevan cantidades y el nombre del local
+- [ ] Cargar `NOMBRE_LOCAL` en las propiedades del script (ver README) para que salga el nombre
+- [ ] Sin hacer: que el WhatsApp de faltantes abra el chat del proveedor (haría falta guardar su teléfono)
 
 ## Etapa 7: antes de cargar el stock real
 - [ ] Pasar la propiedad de las planillas a la cuenta del dueño; Facundo queda como editor (pausado por Facundo hasta

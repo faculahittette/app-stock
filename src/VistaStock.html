@@ -112,7 +112,7 @@
     if (!p) { cerrar(); return; }
     abierto = id;
     var datos = [dato('En el local', p.stock), dato('Precio con IVA', p.precio === '' ? 'Falta cargar' : plata(p.precio))];
-    if (ARRANQUE.veCostos) datos.push(dato('Costo sin IVA', p.costo === '' ? 'Falta cargar' : plata(p.costo)));
+    if (ARRANQUE.veCostos) datos.push(dato('Costo sin IVA', p.costo === '' ? 'Falta cargar' : plata(Math.round(p.costo))));
     datos.push(dato('Avisa cuando quedan', p.minimo));
     $('d-nombre').textContent = p.nombre;
     $('d-autos').textContent = [descripcion(p), p.codigo && 'Código ' + p.codigo].filter(Boolean).join('. ');
