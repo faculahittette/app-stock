@@ -50,7 +50,8 @@
 - [x] Corregido lo que falló: cuota de Google, botones de confirmar, datos viejos tras guardar y detalles de pantalla
 - [x] La autoprueba pasa en Google (7 de 7, dos corridas)
 - [x] Segunda ronda: corregidos los detalles; los WhatsApp llevan cantidades y el nombre del local
-- [ ] Cargar `NOMBRE_LOCAL` en las propiedades del script (ver README) para que salga el nombre
+- [x] Versión 10 de prueba pasada a la app real (28/12, deploy en verde)
+- [ ] Cargar `NOMBRE_LOCAL` en las propiedades del script de cada app (ver README) para que salga el nombre
 - [ ] Sin hacer: que el WhatsApp de faltantes abra el chat del proveedor (haría falta guardar su teléfono)
 
 ## Etapa 7: antes de cargar el stock real
