@@ -35,6 +35,8 @@
 
   function traer() {
     var turno = ++pedido;
+    resumir('inicio', 'Actualizando…');
+    document.dispatchEvent(new CustomEvent('trayendo'));
     return pedir('api_inicio').then(function (r) {
       if (turno !== pedido) return;
       mostrarError($('inicio-error'), '');
@@ -51,7 +53,9 @@
       $('fijos').replaceChildren.apply($('fijos'), r.fijos.map(fijo));
       document.dispatchEvent(new CustomEvent('inicio', { detail: r }));
     }, function (e) {
-      if (turno === pedido) mostrarError($('inicio-error'), 'No pude traer lo último. ' + e.message);
+      if (turno !== pedido) return;
+      resumir('inicio', '');
+      mostrarError($('inicio-error'), 'No pude traer lo último. ' + e.message);
     });
   }
 

@@ -11,12 +11,12 @@
     <label class="marca" id="g-factura-campo"><input id="g-factura" type="checkbox"><span>Me dieron factura A</span></label>
     <label id="g-iva-campo" hidden>¿Cuánto IVA dice la factura?<input id="g-iva" inputmode="decimal" autocomplete="off"></label>
     <label class="marca" id="g-repite-campo"><input id="g-repite" type="checkbox"><span>Se paga todos los meses</span></label>
-    <p class="etiqueta">¿Cómo pagaste?</p>
-    <div class="cobro" id="g-medios"></div>
-    <p class="mensaje error" id="gasto-error" hidden></p>
     <p class="etiqueta">¿Cuándo fue?</p>
     <div class="opciones" id="g-dias"></div>
     <label id="g-fecha-campo" hidden>¿Qué día?<input id="g-fecha" type="date"></label>
+    <p class="etiqueta">¿Cómo pagaste?</p>
+    <div class="cobro" id="g-medios"></div>
+    <p class="mensaje error" id="gasto-error" hidden></p>
   </div>
 </section>
 <script>
@@ -29,13 +29,15 @@
     iva: { titulo: '¿Cuánto pagaste de IVA?', ayuda: 'El IVA ya se descuenta de la ganancia: acá solo baja la plata que hay.' }
   };
   var carga = crearCarga('api_anotarSalida'), baja = crearCarga('api_dejarDeRepetir');
-  var correccion = cartelDeCorreccion($('g-corrigiendo'), function () { volver('inicio'); });
+  var correccion = cartelDeCorreccion($('g-corrigiendo'), function () { volver('inicio'); }, $('g-medios'));
   var tipo = 'gasto', conocidos = [], dia = selectorDeDia($('g-dias'), $('g-fecha-campo')), repetidas = crearGuardiaDeRepetidos();
 
   /** `datos`: { detalle, monto, repite, fecha } para llegar con el formulario lleno. */
   function abrir(queTipo, datos) {
     correccion.terminar();
     tipo = queTipo;
+    // Sacar plata con la tarjeta no existe.
+    botonesDeMedios($('g-medios'), guardar, ARRANQUE.medios.filter(function (m) { return tipo !== 'retiro' || m !== 'Tarjeta'; }));
     $('gasto-titulo').textContent = PANTALLAS[tipo].titulo;
     $('g-ayuda').textContent = PANTALLAS[tipo].ayuda;
     var elegir = tipo === 'gasto' && !datos;
@@ -50,10 +52,10 @@
     $('g-detalle-campo').hidden = tipo !== 'gasto';
     $('g-repite-campo').hidden = tipo !== 'gasto';
     $('g-repite').checked = !!d.repite;
-    $('g-monto').value = d.monto ? String(d.monto).replace('.', ',') : '';
+    $('g-monto').value = d.monto ? miles_(d.monto) : '';
     $('g-factura-campo').hidden = tipo !== 'gasto';
     $('g-factura').checked = !!d.iva;
-    $('g-iva').value = d.iva ? String(d.iva).replace('.', ',') : '';
+    $('g-iva').value = d.iva ? miles_(d.iva) : '';
     pintarIva();
     dia.poner(d.fecha || '');
     mostrarError($('gasto-error'), '');
@@ -62,7 +64,7 @@
   /** El IVA que corresponderia al 21%: se puede cambiar, porque algunos servicios tienen otra alicuota. */
   function sugerirIva() {
     var monto = numeroDe($('g-monto').value), alicuota = 1 / ARRANQUE.facturas.con_iva.costo;
-    $('g-iva').value = $('g-factura').checked && monto > 0 ? String(Math.round((monto - monto / alicuota) * 100) / 100).replace('.', ',') : '';
+    $('g-iva').value = $('g-factura').checked && monto > 0 ? miles_(Math.round((monto - monto / alicuota) * 100) / 100) : '';
   }
 
   function pintarIva() { $('g-iva-campo').hidden = tipo !== 'gasto' || !$('g-factura').checked; }
@@ -122,7 +124,6 @@
   window.dejarDeRepetir = function (nombre, boton, error) { enviar(baja, { nombre: nombre }, boton, error); };
   window.anotarSalida = abrir;
 
-  botonesDeMedios($('g-medios'), guardar);
   $('g-factura').addEventListener('change', function () { sugerirIva(); pintarIva(); });
   $('g-monto').addEventListener('input', sugerirIva);
   // Escribir a mano el nombre de un gasto de todos los meses no lo tiene que sacar de la lista.

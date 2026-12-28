@@ -129,7 +129,7 @@ test('plata: muestra el mes, anota un retiro, cuenta la caja y anula desde la li
   const resumen = () => p.$('p-resumen').textContent;
   p.tocar('tab-plata');
   await p.esperar();
-  assert.match(resumen(), /Entró\$\s1\.210Salió\$\s0Diferencia\$\s1\.210Ganaste, sin IVA\$\s0/);
+  assert.match(resumen(), /Entró\$\s1\.210Salió\$\s0Entró menos salió\$\s1\.210Ganaste, sin IVA\$\s0/);
   assert.equal(p.$('mes-anterior').disabled, true);
   p.tocar('p-retiro');
   p.escribir('g-monto', '200');
@@ -193,7 +193,7 @@ test('gasto con factura A: sugiere el IVA y se puede cambiar; y el proveedor no 
   tocar(p, 'g-conocidos', 'Internet');
   escribir(p, p.$('g-monto'), '12.100');
   p.tocar('g-factura');
-  assert.equal(p.$('g-iva').value, '2100');
+  assert.equal(p.$('g-iva').value, '2.100');
   tocar(p, 'g-medios', 'Efectivo');
   await p.esperar(80);
   assert.equal(app.filas('libro')[0][9], 2100);

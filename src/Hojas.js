@@ -106,7 +106,28 @@ function pedidosActualizar_(hoja, n, campos) {
 
 /** Aplica todos los pedidos juntos: o entran todos o ninguno. */
 function aplicar_(pedidos) {
-  if (pedidos.length) Sheets.Spreadsheets.batchUpdate({ requests: pedidos }, idPlanilla_());
+  if (!pedidos.length) return;
+  olvidarFoto_();
+  conCuota_(function() { Sheets.Spreadsheets.batchUpdate({ requests: pedidos }, idPlanilla_()); });
+}
+
+/** Pausas antes de reintentar, en ms. Suman menos que lo que la pantalla espera. */
+const ESPERAS_DE_CUOTA = [2000, 4000, 8000];
+
+/** Google limita los pedidos por minuto y rechaza sin hacer nada: se puede reintentar. */
+function conCuota_(pedir) {
+  for (let intento = 0; ; intento++) {
+    try {
+      return pedir();
+    } catch (e) {
+      if (!/Quota exceeded|RATE_LIMIT/i.test(String(e.message))) throw e;
+      console.error('cuota de Sheets: ' + e.message);
+      if (intento >= ESPERAS_DE_CUOTA.length) {
+        throw errorDeUso_('Google pidió esperar porque hubo muchos pedidos seguidos. Probá de nuevo en un minuto.');
+      }
+      Utilities.sleep(ESPERAS_DE_CUOTA[intento]);
+    }
+  }
 }
 
 /** Crea las hojas y columnas que falten. Solo consulta la planilla cuando cambio el layout. */
@@ -131,13 +152,33 @@ function asegurarHojas_() {
   });
 }
 
+const FORMATO_DE_LECTURA = 'UNFORMATTED_VALUE';
+
+/**
+ * Todas las hojas, leidas de una vez: cuenta como un solo pedido. Vale mientras no
+ * se escriba, y la olvidan cada llamada de la app y cada toma del lock.
+ */
+let foto = null;
+function olvidarFoto_() { foto = null; }
+
 function valores_(hoja) {
-  return Sheets.Spreadsheets.Values.get(idPlanilla_(), hoja.nombre, { valueRenderOption: 'UNFORMATTED_VALUE' }).values || [];
+  if (!foto) {
+    const nombres = Object.keys(HOJAS).map(function(k) { return HOJAS[k].nombre; });
+    const leidas = conCuota_(function() {
+      return Sheets.Spreadsheets.Values.batchGet(idPlanilla_(), { ranges: nombres, valueRenderOption: FORMATO_DE_LECTURA });
+    }).valueRanges;
+    foto = {};
+    nombres.forEach(function(nombre, i) { foto[nombre] = leidas[i].values || []; });
+  }
+  return foto[hoja.nombre];
 }
 
 /** Pedidos para sumar las columnas nuevas. Si alguien toco el encabezado no hace nada: avisa filas_. */
 function columnasQueFaltan_(hoja) {
-  const actuales = valores_(hoja)[0] || [], nuevas = {};
+  // De a una: mientras se crean las hojas todavia no estan todas.
+  const actuales = (conCuota_(function() {
+    return Sheets.Spreadsheets.Values.get(idPlanilla_(), hoja.nombre, { valueRenderOption: FORMATO_DE_LECTURA });
+  }).values || [])[0] || [], nuevas = {};
   if (actuales.join() !== hoja.columnas.slice(0, actuales.length).join()) return [];
   hoja.columnas.slice(actuales.length).forEach(function(c) { nuevas[c] = c; });
   return pedidosActualizar_(hoja, 0, nuevas);

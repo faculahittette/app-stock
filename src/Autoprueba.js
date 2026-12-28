@@ -3,11 +3,14 @@
  * asi que corre unicamente en la app de prueba.
  */
 
-function api_autoprueba() {
+/** datos: { cual: que prueba correr, desde 0 }. Sin datos corre todas; la pantalla las pide de a una. */
+function api_autoprueba(datos) {
   return api_('api_autoprueba', PERMISOS.SOLO_ADMIN, function(usuario) {
     if (despliegue_().destino !== 'prueba') throw errorDeUso_('La autoprueba solo corre en la app de prueba.');
     asegurarHojas_();
-    return { pruebas: AUTOPRUEBAS.map(function(p) { return correrPrueba_(p, usuario); }) };
+    const cual = (datos || {}).cual;
+    const pruebas = cual === undefined ? AUTOPRUEBAS : AUTOPRUEBAS.slice(cual, cual + 1);
+    return { total: AUTOPRUEBAS.length, pruebas: pruebas.map(function(p) { return correrPrueba_(p, usuario); }) };
   });
 }
 

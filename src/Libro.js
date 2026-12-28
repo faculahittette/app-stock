@@ -26,7 +26,7 @@ function visibles_(libro) {
 /** Las filas que siguen valiendo: ni anuladas ni las que anulan. Pura. */
 function vigentes_(libro) {
   const cerradas = cerradas_(libro);
-  return libro.filter(function(l) { return l.tipo !== 'anulacion' && cerradas[l.op_id] !== 'anulacion'; });
+  return libro.filter(function(l) { return l.tipo !== 'anulacion' && cerradas[l.op_id] !== 'anulacion' && !DE_AUTOPRUEBA.test(l.detalle); });
 }
 
 /**

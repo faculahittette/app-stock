@@ -21,6 +21,8 @@ class PlanillaFalsa {
   constructor() {
     this.hojas = [{ id: 0, titulo: 'Hoja 1', filas: [] }];
     this.accesos = 0;
+    this.lecturas = 0;
+    this.sinCuota = 0;          // cuantas lecturas seguidas rechaza por cuota
     this.fallarAntes = false;     // la proxima escritura falla sin guardar
     this.fallarDespues = false;   // la proxima escritura guarda, pero la respuesta se pierde
   }
@@ -28,15 +30,27 @@ class PlanillaFalsa {
 
   servicio() {
     const usar = (fn) => (...a) => { this.accesos++; return fn(...a); };
+    const leerHoja = (titulo) => {
+      const h = this.hoja(titulo);
+      if (!h) throw new Error('Unable to parse range: ' + titulo);
+      return h.filas.length ? { values: h.filas.map(recortar) } : {};
+    };
+    const lectura = (fn) => usar((...a) => {
+      if (this.sinCuota > 0) {
+        this.sinCuota--;
+        throw new Error("Quota exceeded for quota metric 'Read requests' and limit 'Read requests per minute per user'");
+      }
+      this.lecturas++;
+      return fn(...a);
+    });
     return {
       Spreadsheets: {
         get: usar(() => ({ sheets: this.hojas.map((h) => ({ properties: { sheetId: h.id, title: h.titulo } })) })),
         batchUpdate: usar(({ requests }) => this.aplicar(requests)),
-        Values: { get: usar((_id, titulo) => {
-          const h = this.hoja(titulo);
-          if (!h) throw new Error('Unable to parse range: ' + titulo);
-          return h.filas.length ? { values: h.filas.map(recortar) } : {};
-        }) }
+        Values: {
+          get: lectura((_id, titulo) => leerHoja(titulo)),
+          batchGet: lectura((_id, { ranges }) => ({ valueRanges: ranges.map(leerHoja) }))
+        }
       }
     };
   }
@@ -142,7 +156,7 @@ function cargarProyecto(opciones = {}) {
   const planilla = new PlanillaFalsa();
   const props = propiedadesFalsas();
   props.setProperty('USUARIOS', opciones.usuarios ?? USUARIOS);
-  const estado = { mail: 'dueno@test.com', lockOcupado: false, tomas: 0, liberaciones: 0, errores: [] };
+  const estado = { mail: 'dueno@test.com', lockOcupado: false, tomas: 0, liberaciones: 0, errores: [], esperas: [] };
   const RelojReal = Date;
   const Reloj = !opciones.ahora ? Date : class extends RelojReal {
     constructor(...a) { super(...(a.length ? a : [opciones.ahora])); }
@@ -153,7 +167,7 @@ function cargarProyecto(opciones = {}) {
     Sheets: planilla.servicio(),
     Session: { getActiveUser: () => ({ getEmail: () => estado.mail }) },
     PropertiesService: { getScriptProperties: () => props },
-    Utilities: { formatDate, getUuid: () => crypto.randomUUID() },
+    Utilities: { formatDate, getUuid: () => crypto.randomUUID(), sleep: (ms) => { estado.esperas.push(ms); } },
     LockService: { getScriptLock: () => ({
       tryLock: () => { if (estado.lockOcupado) return false; estado.tomas++; return true; },
       releaseLock: () => { estado.liberaciones++; }

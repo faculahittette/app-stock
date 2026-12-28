@@ -19,6 +19,9 @@ function pagina_(archivo, variables) {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
+/** 149000.5 -> '149.000,50'. Pura; la usa tambien la pantalla. */
+function miles_(n) { return Number(n).toLocaleString('es-AR', n % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {}); }
+
 /** JSON seguro para poner dentro de un <script>. */
 function json_(o) { return JSON.stringify(o).replace(/</g, '\\u003c'); }
 

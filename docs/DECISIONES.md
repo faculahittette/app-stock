@@ -39,6 +39,9 @@ Las del negocio y su explicación están en `PLAN.md`. Acá, las técnicas y los
 | 24/12/2026 | El aumento de precios redondea a $10 hasta $1.000, a $100 hasta $10.000 y a $500 desde ahí; una rebaja, para abajo | Con $500 fijo una rebaja chica podía subir un precio bajo |
 | 24/12/2026 | Al corregir una compra se conserva el precio de venta vigente salvo que se marque otro | Corregir el medio de pago no tiene que cambiar precios |
 | 24/12/2026 | Último costo, proveedor y «Ya lo pedí» los define la compra más nueva: por fecha y, a igual fecha, por orden de carga | Cargar o corregir una vieja no baja el precio sugerido |
+| 28/12/2026 | La planilla se lee entera de una vez, se reutiliza hasta escribir, y ante la cuota de Google se reintenta | Con una lectura por hoja, unas pocas cargas seguidas superaban las 60 por minuto |
+| 28/12/2026 | El movimiento de caja muestra lo contado, no la diferencia | La persona veía un número que no había escrito |
+| 28/12/2026 | El retiro no ofrece tarjeta; «¿Cuándo fue?» va antes de los botones que guardan | Salió de la prueba en el celular |
 
 ## Supuestos sin confirmar
 

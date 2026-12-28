@@ -92,9 +92,12 @@ function fijosPendientes_(gastos, periodo) {
     .map(function(g) { return { nombre: g.nombre, monto: g.monto, medio: g.medio, iva: g.iva }; });
 }
 
+/** 149000.5 -> '$ 149.000,50' */
+function pesos_(n) { return '$\u00a0' + miles_(n); }
+
 /** Efectivo que deberia haber en la caja segun todo lo cargado. */
 function efectivoEsperado_(libro) {
-  return centavos_(libro.reduce(function(s, l) { return s + (l.medio === EFECTIVO ? l.monto : 0); }, 0));
+  return centavos_(libro.reduce(function(s, l) { return s + (l.medio === EFECTIVO && !DE_AUTOPRUEBA.test(l.detalle) ? l.monto : 0); }, 0));
 }
 
 /** datos: { op_id, contado }. La diferencia con lo esperado queda anotada; la primera vez es la plata inicial. */
@@ -109,8 +112,9 @@ function api_contarCaja(datos) {
         const libro = leer_(HOJAS.LIBRO), cerradas = cerradas_(libro);
         const inicial = !libro.some(function(l) { return l.tipo === 'caja' && !cerradas[l.op_id]; });
         const diferencia = centavos_(contado - efectivoEsperado_(libro));
-        const detalle = inicial ? 'Plata inicial en la caja' : !diferencia ? 'Caja contada: cerró justo'
-          : 'Caja contada: ' + (diferencia > 0 ? 'sobraba' : 'faltaba');
+        // Se muestra lo que la persona conto; la diferencia es solo el ajuste que la deja asi.
+        const detalle = 'Caja contada: ' + pesos_(contado) + (inicial ? ' (plata inicial)' : !diferencia ? ', cerró justo'
+          : (diferencia > 0 ? ', sobraban ' : ', faltaban ') + pesos_(Math.abs(diferencia)));
         const op = { op_id: d.op_id, fecha: fecha, medio: EFECTIVO, usuario: usuario.mail };
         return {
           pedidos: [pedidoAgregar_(HOJAS.LIBRO, [renglonDeLibro_(op, 'caja', detalle, diferencia)])],

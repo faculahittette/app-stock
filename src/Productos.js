@@ -10,7 +10,7 @@ function api_productos() {
   return api_('api_productos', PERMISOS.TODOS, function(usuario) {
     const stock = stockPorProducto_();
     return {
-      productos: leer_(HOJAS.PRODUCTOS).filter(function(p) { return p.activo; })
+      productos: leer_(HOJAS.PRODUCTOS).filter(function(p) { return p.activo && !DE_AUTOPRUEBA.test(p.nombre); })
         .map(function(p) { return productoPara_(usuario, p, stock[p.id] || 0); })
     };
   });

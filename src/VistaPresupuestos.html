@@ -1,6 +1,7 @@
 <section class="pantalla" id="presupuestos" data-tab="inicio" data-titulo="Presupuestos" hidden>
   <button class="volver" id="pr-volver">Volver</button>
   <p class="mensaje error" id="pr-error" hidden></p>
+  <p class="mensaje" id="pr-actualizando" hidden>Actualizando…</p>
   <p class="mensaje" id="pr-vacio" hidden>No hay presupuestos pendientes. Para hacer uno, armalo como una venta y tocá «Es un presupuesto».</p>
   <div id="pr-lista"></div>
 </section>
@@ -31,8 +32,13 @@
   $('pr-volver').addEventListener('click', function () { volver('inicio'); });
   document.addEventListener('inicio', function (ev) {
     var l = ev.detail.presupuestos;
+    $('pr-actualizando').hidden = true;
     $('pr-vacio').hidden = !!l.length;
     $('pr-lista').replaceChildren.apply($('pr-lista'), l.map(tarjeta));
+  });
+  document.addEventListener('trayendo', function () {
+    $('pr-actualizando').hidden = false;
+    $('pr-vacio').hidden = true;
   });
   document.addEventListener('guardado', function (ev) { if (ev.detail.fn === baja.fn) avisar('Presupuesto borrado.'); });
 })();

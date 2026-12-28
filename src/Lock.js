@@ -14,5 +14,6 @@ function conLock_(fn) {
     throw e;
   }
   nivelLock = 1;
+  olvidarFoto_();     // lo leido antes del lock pudo haber cambiado
   try { return fn(); } finally { nivelLock = 0; lock.releaseLock(); }
 }

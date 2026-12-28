@@ -19,12 +19,12 @@
       <div class="total"><span>Total a pagar</span><b id="c-total"></b></div>
       <label>¿A quién? (opcional)<input id="c-proveedor" maxlength="40" autocomplete="off" list="proveedores"></label>
       <datalist id="proveedores"></datalist>
-      <p class="etiqueta">¿Cómo pagaste?</p>
-      <div class="cobro" id="c-medios"></div>
-      <p class="mensaje error" id="compra-error" hidden></p>
       <p class="etiqueta">¿Cuándo fue?</p>
       <div class="opciones" id="c-dias"></div>
       <label id="c-fecha-campo" hidden>¿Qué día?<input id="c-fecha" type="date"></label>
+      <p class="etiqueta">¿Cómo pagaste?</p>
+      <div class="cobro" id="c-medios"></div>
+      <p class="mensaje error" id="compra-error" hidden></p>
     </div>
     <ul class="resultados" id="c-productos"></ul>
   </div>
@@ -38,7 +38,7 @@
   var carro = [], factura = almacen.leer('factura') || 'sin_iva', rubro = '';
   var dia = selectorDeDia($('c-dias'), $('c-fecha-campo')), repetidas = crearGuardiaDeRepetidos();
   var apartada = null;       // lo que se estaba armando cuando se toco «Corregir»
-  var correccion = cartelDeCorreccion($('c-corrigiendo'), function () { vaciar(); volver('inicio'); });
+  var correccion = cartelDeCorreccion($('c-corrigiendo'), function () { vaciar(); volver('inicio'); }, $('c-medios'));
   var facturaElegida = false;      // la persona ya dijo como son los costos: no se cambia sola
 
   /** Deja el carro como estaba antes de corregir, o vacio. */

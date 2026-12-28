@@ -14,7 +14,8 @@ function conSigno(n) { return (n < 0 ? '− ' : '') + plata(Math.abs(n)); }
 /** `m` como lo manda el servidor; `error`: donde mostrar un rechazo. */
 function filaMovimiento(m, error) {
   var tipo = m.tipo === 'venta' ? '' : NOMBRE_DE_TIPO[m.tipo];
-  var importe = m.tipo === 'falla' ? 'Sin cobrar' : m.monto === undefined ? '' : m.tipo === 'venta' ? plata(m.monto) : conSigno(m.monto);
+  // En la caja el numero que vale es el que se conto, y ya esta en el detalle.
+  var importe = m.tipo === 'falla' ? 'Sin cobrar' : m.monto === undefined || m.tipo === 'caja' ? '' : m.tipo === 'venta' ? plata(m.monto) : conSigno(m.monto);
   var derecha = [elem('b', { texto: importe })];
 
   if (m.cerrada) derecha.push(elem('small', { texto: m.cerrada === 'anulacion' ? 'Anulada' : 'Resuelto' }));
@@ -55,14 +56,20 @@ document.addEventListener('guardado', function (ev) {
  * «Estás corrigiendo…», en el formulario que se esta usando para eso. `alDejar`
  * corre si la persona se arrepiente. ref() -> op_id de la carga que se reemplaza, o ''.
  */
-function cartelDeCorreccion(caja, alDejar) {
+function cartelDeCorreccion(caja, alDejar, medios) {
   var ref = '';
-  function terminar() { ref = ''; caja.hidden = true; }
+  function marcar(medio) {
+    [].forEach.call(medios.children, function (b) {
+      if (b.textContent === medio) b.setAttribute('aria-pressed', 'true'); else b.removeAttribute('aria-pressed');
+    });
+  }
+  function terminar() { ref = ''; caja.hidden = true; marcar(''); }
   return {
     ref: function () { return ref; },
     terminar: terminar,
     empezar: function (m) {
       ref = m.op_id;
+      marcar(m.medio);
       var dejar = elem('button', { clase: 'claro', texto: 'Dejar como estaba' });
       dejar.type = 'button';
       dejar.addEventListener('click', function () { terminar(); alDejar(); });

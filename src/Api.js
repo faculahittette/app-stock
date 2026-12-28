@@ -26,6 +26,7 @@ function errorDeUso_(mensaje) {
 
 function api_(nombre, roles, fn) {
   try {
+    olvidarFoto_();
     const usuario = usuarioActual_();
     if (!usuario || roles.indexOf(usuario.rol) === -1) return { ok: false, error: SIN_PERMISO };
     return Object.assign({ ok: true }, fn(usuario));

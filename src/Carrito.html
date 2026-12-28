@@ -20,8 +20,8 @@ function crearGuardiaDeRepetidos() {
   };
 }
 
-function botonesDeMedios(caja, alElegir) {
-  caja.replaceChildren.apply(caja, ARRANQUE.medios.map(function (m) {
+function botonesDeMedios(caja, alElegir, medios) {
+  caja.replaceChildren.apply(caja, (medios || ARRANQUE.medios).map(function (m) {
     var b = elem('button', { texto: m });
     b.type = 'button';
     b.addEventListener('click', function () { alElegir(m, b); });

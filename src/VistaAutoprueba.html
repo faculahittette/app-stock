@@ -11,13 +11,20 @@
   function item(titulo, detalle) { return elem('li', { texto: titulo }, [elem('small', { texto: detalle })]); }
 
   document.getElementById('autoprueba').hidden = !(ARRANQUE.rol === 'admin' && ARRANQUE.destino === 'prueba');
+  function fila(p) { return item((p.paso ? 'Pasó: ' : 'FALLÓ: ') + p.nombre, (p.error ? p.error + '. ' : '') + p.ms + ' ms'); }
+
+  /** De a una, para que cada pedido sea corto; los resultados van apareciendo. */
+  function correr(cual) {
+    return pedir('api_autoprueba', { cual: cual }).then(function (r) {
+      r.pruebas.forEach(function (p) { lista.appendChild(fila(p)); });
+      return cual + 1 < r.total ? correr(cual + 1) : null;
+    });
+  }
+
   boton.addEventListener('click', function () {
     boton.disabled = true;
-    pedir('api_autoprueba').then(function (r) {
-      lista.replaceChildren.apply(lista, r.pruebas.map(function (p) {
-        return item((p.paso ? 'Pasó: ' : 'FALLÓ: ') + p.nombre, (p.error ? p.error + '. ' : '') + p.ms + ' ms');
-      }));
-    }, function (e) { lista.replaceChildren(item('No se pudo correr', e.message)); })
+    lista.replaceChildren();
+    correr(0).catch(function (e) { lista.appendChild(item('No se pudo seguir', e.message)); })
       .finally(function () { boton.disabled = false; });
   });
 })();

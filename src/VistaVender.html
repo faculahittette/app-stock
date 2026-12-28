@@ -24,12 +24,12 @@
       <p class="mensaje" id="de-presupuesto" hidden>Es el presupuesto que armaste. Tocá cómo te pagaron.</p>
       <div id="renglones"></div>
       <div class="total"><span>Total</span><b id="total"></b></div>
-      <p class="etiqueta">¿Cómo te pagaron?</p>
-      <div class="cobro" id="medios"></div>
-      <p class="mensaje error" id="venta-error" hidden></p>
       <p class="etiqueta">¿Cuándo fue?</p>
       <div class="opciones" id="dias"></div>
       <label id="fecha-campo" hidden>¿Qué día?<input id="fecha" type="date"></label>
+      <p class="etiqueta">¿Cómo te pagaron?</p>
+      <div class="cobro" id="medios"></div>
+      <p class="mensaje error" id="venta-error" hidden></p>
       <p class="etiqueta">¿Todavía no compró?</p>
       <button class="claro" id="presupuestar">Es un presupuesto</button>
     </div>
@@ -45,7 +45,7 @@ var precioManguera = '';
   var carga = crearCarga('api_vender'), presupuestar = crearCarga('api_presupuestar'), perdido = crearCarga('api_anotarPerdido');
   var presupuesto = '';      // del que sale la venta que se esta armando
   var apartada = null;       // lo que se estaba armando cuando se toco «Corregir»
-  var correccion = cartelDeCorreccion($('v-corrigiendo'), function () { vaciar(); volver('inicio'); });
+  var correccion = cartelDeCorreccion($('v-corrigiendo'), function () { vaciar(); volver('inicio'); }, $('medios'));
   var carro = [], dia = selectorDeDia($('dias'), $('fecha-campo')), repetidas = crearGuardiaDeRepetidos();
 
   function sumar(item) {

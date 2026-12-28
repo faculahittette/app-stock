@@ -45,6 +45,12 @@
 - [ ] Un presupuesto llega por WhatsApp desde el celular y se convierte en venta
 - [x] Revisión de Opus de las etapas 5 y 6, y sus correcciones
 
+## Prueba del 28/12
+- [x] Caja, compra con IVA, precio propuesto, corregir y anular, factura A, presupuesto y suba de precios (Facundo)
+- [x] Corregido lo que falló: cuota de Google, botones de confirmar, datos viejos tras guardar y detalles de pantalla
+- [ ] Volver a correr la autoprueba en Google y confirmar las 7
+- [ ] Decidir si el WhatsApp del presupuesto lleva el nombre del local y del cliente (falta el nombre del local)
+
 ## Etapa 7: antes de cargar el stock real
 - [ ] Pasar la propiedad de las planillas a la cuenta del dueño; Facundo queda como editor (pausado por Facundo hasta
   terminar la app). Compartir > Transferir propiedad, y él acepta por mail; el script sigue a la planilla. Primero la

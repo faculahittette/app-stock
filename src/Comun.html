@@ -153,6 +153,12 @@ function avisar(texto, accion) {
   relojAviso = setTimeout(function () { caja.hidden = true; }, accion ? 10000 : 5000);
 }
 
+/** Al salir de un campo de plata queda con los puntos de miles. */
+document.addEventListener('focusout', function (ev) {
+  var campo = ev.target, n = campo.getAttribute && (campo.getAttribute('inputmode') || campo.inputMode) === 'decimal' ? numeroDe(campo.value) : '';
+  if (n !== '' && n === n) campo.value = miles_(n);
+});
+
 function arriba() { document.documentElement.scrollTop = 0; }
 
 /**
@@ -192,14 +198,20 @@ function pintarResumen() {
  * Boton que pide un segundo toque antes de hacer algo que cuesta deshacer.
  * alConfirmar recibe el boton, que ya volvio a su texto.
  */
+/** Cuanto dura armado un boton: tiene que dar para leer la pregunta sin apuro. */
+var CONFIRMAR_MS = 10000;
+
 function conConfirmacion(boton, pregunta, alConfirmar) {
-  var texto = boton.textContent, armado = false, reloj;
-  function desarmar() { clearTimeout(reloj); armado = false; boton.textContent = texto; }
+  var texto = '', reloj;
+  // El texto del boton puede cambiar despues (se arma vacio, o la pantalla se vuelve a dibujar).
+  function armado() { return boton.textContent === pregunta; }
+  function desarmar() { clearTimeout(reloj); if (armado()) boton.textContent = texto; }
   boton.addEventListener('click', function () {
-    if (armado) { desarmar(); alConfirmar(boton); return; }
-    armado = true;
+    if (armado()) { desarmar(); alConfirmar(boton); return; }
+    clearTimeout(reloj);
+    texto = boton.textContent;
     boton.textContent = pregunta;
-    reloj = setTimeout(desarmar, 5000);
+    reloj = setTimeout(desarmar, CONFIRMAR_MS);
   });
 }
 
